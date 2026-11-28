@@ -1,10 +1,11 @@
+import { useState } from "react";
 import { LoadFailure, LoadingBlock } from "@/components/load-state";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { ReplySyncNotice } from "@/features/applications/reply-sync-notice";
 import { useReplySyncStatus } from "@/features/applications/use-reply-sync-status";
 import { isGmailEnabled } from "@/features/gmail/gmail-enabled";
-import { MoveStatusDialog } from "./move-status-dialog";
+import { MoveStatusDialog, type MoveTarget } from "./move-status-dialog";
 import { StatusHistory } from "./status-history";
 import { StatusStepper } from "./status-stepper";
 import { useVacancyProcess } from "./use-vacancy-process";
@@ -16,6 +17,7 @@ import { VacancyStatusBadge } from "./vacancy-status-badge";
  */
 export function HistoryPanel({ vacancyId }: { vacancyId: string }) {
   const { load, reload, move } = useVacancyProcess(vacancyId);
+  const [moveTarget, setMoveTarget] = useState<MoveTarget>(null);
   const syncStatus = useReplySyncStatus();
 
   if (load.state === "loading")
@@ -38,10 +40,16 @@ export function HistoryPanel({ vacancyId }: { vacancyId: string }) {
           <CardTitle>Estado</CardTitle>
           <VacancyStatusBadge status={process.status} discardReason={process.discardReason} />
         </div>
-        <MoveStatusDialog current={process.status} channels={channels} onMove={move} />
+        <MoveStatusDialog
+          current={process.status}
+          channels={channels}
+          target={moveTarget}
+          onTargetChange={setMoveTarget}
+          onMove={move}
+        />
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
-        <StatusStepper process={process} />
+        <StatusStepper process={process} onSelect={setMoveTarget} />
         <Separator />
         <div className="flex flex-col gap-4" data-id="history-panel__changes">
           {isGmailEnabled() && <ReplySyncNotice status={syncStatus} />}

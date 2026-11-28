@@ -132,6 +132,40 @@ describe("HistoryPanel (#82, #92)", () => {
     expect(current?.textContent).toContain("Entrevista");
   });
 
+  it("al elegir un paso abre Mover a… con ese estado ya elegido", async () => {
+    const moves = serve(PROCESS);
+    render(<HistoryPanel vacancyId="10" />);
+    // El paso actual no se puede elegir: mover a él no cambia nada.
+    await screen.findByRole("button", { name: "Mover a Oferta" });
+    const current = screen
+      .getAllByRole("listitem")
+      .find((s) => s.getAttribute("aria-current"))
+      ?.querySelector("button") as HTMLButtonElement;
+    expect(current.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Mover a Oferta" }));
+
+    const dialog = await screen.findByRole("dialog");
+    const select = within(dialog).getByLabelText("Nuevo estado") as HTMLSelectElement;
+    expect(select.value).toBe("offer");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Mover" }));
+
+    await waitFor(() => expect(moves).toEqual([{ to: "offer" }]));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const now = screen.getAllByRole("listitem").find((s) => s.getAttribute("aria-current"));
+    expect(now?.textContent).toContain("Oferta");
+  });
+
+  it("reabrir Mover a… desde el botón empieza sin estado elegido", async () => {
+    serve(PROCESS);
+    render(<HistoryPanel vacancyId="10" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Mover a Oferta" }));
+    fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Mover a…" }));
+    const dialog = await screen.findByRole("dialog");
+    expect((within(dialog).getByLabelText("Nuevo estado") as HTMLSelectElement).value).toBe("");
+  });
+
   it("descartar exige el motivo antes de habilitar Mover y lo muestra en el estado", async () => {
     const moves = serve(PROCESS);
     render(<HistoryPanel vacancyId="10" />);

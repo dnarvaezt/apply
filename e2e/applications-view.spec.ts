@@ -56,6 +56,20 @@ test("#82: una vacante nueva está en «Por postular», sin historial, y ofrece 
   await expect(page.getByRole("button", { name: "Mover a…" })).toBeVisible();
 });
 
+test("#92: elegir un paso del flujo abre Mover a… con ese estado y lo mueve", async ({
+  page,
+  request,
+}) => {
+  const vacancy = await createVacancy(request);
+  await openProcess(page, vacancy);
+  await page.getByRole("button", { name: "Mover a Entrevista" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Nuevo estado")).toHaveValue("interview");
+  await dialog.getByRole("button", { name: "Mover" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(status(page)).toContainText("Entrevista");
+});
+
 test("#82: mover a Postulada con canal, fecha y nota deja el cambio en el historial y en la API", async ({
   page,
   request,

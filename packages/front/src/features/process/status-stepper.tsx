@@ -1,4 +1,4 @@
-import type { DiscardReason, VacancyProcess } from "@apply/shared";
+import type { DiscardReason, VacancyProcess, VacancyStatus } from "@apply/shared";
 import { cn } from "cn";
 import {
   Ban,
@@ -46,7 +46,7 @@ const DISCARD_ICON: Record<DiscardReason, LucideIcon> = {
 };
 
 interface Step {
-  key: string;
+  key: VacancyStatus;
   label: string;
   /** Motivo del descarte, bajo el título del paso final. */
   detail?: string;
@@ -71,7 +71,7 @@ function stepsOf(process: Pick<VacancyProcess, "status" | "history" | "discardRe
   if (!cut) return { steps: flow, current: step, cut };
   const reason = process.discardReason;
   const end: Step = {
-    key: "discarded",
+    key: "discarded" as const,
     label: STATUS_LABEL.discarded,
     detail: reason ? DISCARD_LABEL[reason] : undefined,
     icon: reason ? DISCARD_ICON[reason] : X,
@@ -82,12 +82,14 @@ function stepsOf(process: Pick<VacancyProcess, "status" | "history" | "discardRe
 /**
  * Camino de la vacante: los pasos recorridos, el actual y los que faltan. Termina en
  * «Contratada» o, si se descartó, en un paso final con el motivo. Horizontal en escritorio,
- * vertical en móvil.
+ * vertical en móvil. Cada paso distinto del actual abre «Mover a…» con ese estado elegido.
  */
 export function StatusStepper({
   process,
+  onSelect,
 }: {
   process: Pick<VacancyProcess, "status" | "history" | "discardReason">;
+  onSelect: (status: VacancyStatus) => void;
 }) {
   const vertical = useIsMobile();
   const { steps, current, cut } = stepsOf(process);
@@ -117,7 +119,14 @@ export function StatusStepper({
             className="items-start group-data-[orientation=horizontal]/stepper-nav:items-start"
             data-id="status-stepper__step"
           >
-            <div className="flex items-center gap-2 group-data-[orientation=horizontal]/stepper-nav:w-20 group-data-[orientation=horizontal]/stepper-nav:flex-col group-data-[orientation=horizontal]/stepper-nav:text-center">
+            <button
+              type="button"
+              disabled={isCurrent}
+              onClick={() => onSelect(key)}
+              aria-label={isCurrent ? undefined : `Mover a ${label}`}
+              className="flex items-center gap-2 rounded-md p-1 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring enabled:cursor-pointer enabled:hover:bg-muted disabled:cursor-default group-data-[orientation=horizontal]/stepper-nav:w-20 group-data-[orientation=horizontal]/stepper-nav:flex-col group-data-[orientation=horizontal]/stepper-nav:text-center"
+              data-id="status-stepper__select"
+            >
               <StepperIndicator
                 className={cn(
                   "size-8",
@@ -137,7 +146,7 @@ export function StatusStepper({
                 </span>
                 {detail && <span className="text-destructive">{detail}</span>}
               </span>
-            </div>
+            </button>
             {step < last && (
               <StepperSeparator className="group-data-[orientation=horizontal]/stepper-nav:mt-4 group-data-[orientation=vertical]/stepper-nav:ms-3.75 group-data-[orientation=vertical]/stepper-nav:h-5 data-[state=completed]:bg-primary" />
             )}
