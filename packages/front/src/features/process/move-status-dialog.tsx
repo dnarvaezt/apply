@@ -24,7 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ChannelField, OccurredAtField } from "@/features/applications/event-fields";
 import { localInputToIso } from "@/features/applications/pipeline";
 import { SelectField } from "@/features/applications/select-field";
-import { DISCARD_LABEL, STATUS_LABEL } from "./process-labels";
+import { DISCARD_HINT, DISCARD_LABEL, STATUS_LABEL } from "./process-labels";
 
 interface Draft {
   to: VacancyStatus | "";
@@ -158,7 +158,7 @@ function MoveStatusForm({
           </NativeSelectOption>
           {DISCARD_REASONS.map((r) => (
             <NativeSelectOption key={r} value={r}>
-              {DISCARD_LABEL[r]}
+              {DISCARD_LABEL[r]} — {DISCARD_HINT[r]}
             </NativeSelectOption>
           ))}
         </SelectField>

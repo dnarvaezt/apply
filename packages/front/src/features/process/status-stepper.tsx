@@ -95,7 +95,7 @@ export function StatusStepper({
   const { steps, current, cut } = stepsOf(process);
   const last = steps.length;
 
-  return (
+  const flow = (
     <Stepper
       value={current}
       orientation={vertical ? "vertical" : "horizontal"}
@@ -103,7 +103,7 @@ export function StatusStepper({
       role="list"
       aria-label="Pasos del proceso"
       className="group/stepper-nav flex data-[orientation=vertical]:flex-col"
-      data-id="status-stepper"
+      data-id="status-stepper__flow"
     >
       {steps.map(({ key, label, detail, icon: Icon }, index) => {
         const step = index + 1;
@@ -154,5 +154,33 @@ export function StatusStepper({
         );
       })}
     </Stepper>
+  );
+  if (cut) return <div data-id="status-stepper">{flow}</div>;
+
+  // Mientras el proceso sigue abierto, el otro final posible está a la vista: descartarla.
+  return (
+    <div
+      className="flex flex-col gap-3 md:flex-row md:items-start md:gap-4"
+      data-id="status-stepper"
+    >
+      <div className="min-w-0 flex-1" data-id="status-stepper__flow-wrap">
+        {flow}
+      </div>
+      <button
+        type="button"
+        onClick={() => onSelect("discarded")}
+        aria-label="Mover a Descartada"
+        className="flex items-center gap-2 rounded-md border border-dashed border-destructive/40 p-2 text-start text-xs leading-tight outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-destructive/5 md:w-28 md:flex-col md:text-center"
+        data-id="status-stepper__discard"
+      >
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-destructive/40 text-destructive">
+          <Ban className="size-4" aria-hidden="true" />
+        </span>
+        <span className="flex flex-col">
+          <span className="font-medium text-destructive">{STATUS_LABEL.discarded}</span>
+          <span className="text-muted-foreground">no sigo, cancelada o cerrada</span>
+        </span>
+      </button>
+    </div>
   );
 }

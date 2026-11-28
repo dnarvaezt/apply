@@ -62,6 +62,8 @@ test("#92: elegir un paso del flujo abre Mover a… con ese estado y lo mueve", 
 }) => {
   const vacancy = await createVacancy(request);
   await openProcess(page, vacancy);
+  // El final alterno (no sigo, cancelada o cerrada) está a la vista mientras el proceso sigue.
+  await expect(page.getByRole("button", { name: "Mover a Descartada" })).toBeVisible();
   await page.getByRole("button", { name: "Mover a Entrevista" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Nuevo estado")).toHaveValue("interview");

@@ -166,6 +166,29 @@ describe("HistoryPanel (#82, #92)", () => {
     expect((within(dialog).getByLabelText("Nuevo estado") as HTMLSelectElement).value).toBe("");
   });
 
+  it("con el proceso abierto, Descartada está a la vista y abre Mover a… con ella elegida", async () => {
+    const moves = serve(PROCESS);
+    render(<HistoryPanel vacancyId="10" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Mover a Descartada" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect((within(dialog).getByLabelText("Nuevo estado") as HTMLSelectElement).value).toBe(
+      "discarded",
+    );
+    const reason = within(dialog).getByLabelText("Motivo del descarte");
+    expect(
+      within(reason).getByRole("option", { name: /vacante cerrada — cancelada/ }),
+    ).toBeTruthy();
+    fireEvent.change(reason, { target: { value: "closed" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Mover" }));
+
+    await waitFor(() => expect(moves).toEqual([{ to: "discarded", discardReason: "closed" }]));
+    // Ya descartada, el final alterno deja de ofrecerse: el camino termina en el descarte.
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Mover a Descartada" })).toBeNull(),
+    );
+  });
+
   it("descartar exige el motivo antes de habilitar Mover y lo muestra en el estado", async () => {
     const moves = serve(PROCESS);
     render(<HistoryPanel vacancyId="10" />);

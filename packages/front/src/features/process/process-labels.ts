@@ -18,6 +18,14 @@ export const DISCARD_LABEL: Record<DiscardReason, string> = {
   no_response: "sin respuesta",
 };
 
+/** Qué cubre cada motivo, para elegirlo al descartar. */
+export const DISCARD_HINT: Record<DiscardReason, string> = {
+  rejected: "la empresa no siguió conmigo",
+  withdrawn: "yo no sigo en el proceso",
+  closed: "cancelada, finalizada o ya cubierta",
+  no_response: "dejaron de responder",
+};
+
 export type StatusTone = "idle" | "progress" | "positive" | "negative";
 
 /** Tono de la insignia: sin empezar, en curso, buen o mal final. */
