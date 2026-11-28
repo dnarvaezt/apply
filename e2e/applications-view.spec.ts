@@ -70,6 +70,8 @@ test("#92: elegir un paso del flujo abre Mover a… con ese estado y lo mueve", 
   await dialog.getByRole("button", { name: "Mover" }).click();
   await expect(dialog).toBeHidden();
   await expect(status(page)).toContainText("Entrevista");
+  // El encabezado de la vacante muestra el nuevo estado sin recargar (#94).
+  await expect(page.locator('[data-id="vacancy-detail__title"]')).toContainText("Entrevista");
 });
 
 test("#82: mover a Postulada con canal, fecha y nota deja el cambio en el historial y en la API", async ({

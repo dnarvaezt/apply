@@ -1,5 +1,15 @@
 import type { CvMeta, MatchReport } from "@apply/shared";
-import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  BarChart3,
+  Briefcase,
+  FileText,
+  History,
+  type LucideIcon,
+  Pencil,
+  Trash2,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -10,6 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CvSection } from "@/features/cvs/cv-section";
 import { ContactsTab } from "@/features/process/contacts-tab";
 import { HistoryPanel } from "@/features/process/history-panel";
+import { VacancyStatusBadge } from "@/features/process/vacancy-status-badge";
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
 import { MatchOverview } from "./match-overview";
@@ -25,6 +36,14 @@ const TAB_LABEL: Record<DetailTab, string> = {
   match: "Match",
   history: "Historial",
   contacts: "Contactos",
+};
+
+const TAB_ICON: Record<DetailTab, LucideIcon> = {
+  vacancy: Briefcase,
+  cv: FileText,
+  match: BarChart3,
+  history: History,
+  contacts: Users,
 };
 
 /** Tab de la URL (`?tab=`); uno desconocido o ausente abre la vacante. */
@@ -108,11 +127,14 @@ export function VacancyDetailPage({
 
   return (
     <div className="flex flex-col gap-6" data-id="vacancy-detail">
-      <header className="flex flex-col gap-3">
+      <header className="flex flex-col gap-3" data-id="vacancy-detail__header">
         <BackLink />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-2">
-            <h2 className="text-2xl font-semibold tracking-tight">{vacancy.title}</h2>
+            <div className="flex flex-wrap items-center gap-2" data-id="vacancy-detail__title">
+              <h2 className="text-2xl font-semibold tracking-tight">{vacancy.title}</h2>
+              <VacancyStatusBadge status={vacancy.status} discardReason={vacancy.discardReason} />
+            </div>
             <VacancyMeta vacancy={vacancy} />
           </div>
           <div className="flex gap-2">
@@ -140,13 +162,22 @@ export function VacancyDetailPage({
       <Tabs value={tab} onValueChange={(next) => onSelectTab(parseDetailTab(String(next)))}>
         <TabsList
           aria-label="Secciones de la vacante"
-          className="max-w-full justify-start overflow-x-auto"
+          className="w-full group-data-horizontal/tabs:h-auto sm:w-fit"
+          data-id="vacancy-detail__tabs"
         >
-          {DETAIL_TABS.map((t) => (
-            <TabsTrigger key={t} value={t} className="px-3">
-              {TAB_LABEL[t]}
-            </TabsTrigger>
-          ))}
+          {DETAIL_TABS.map((t) => {
+            const Icon = TAB_ICON[t];
+            return (
+              <TabsTrigger
+                key={t}
+                value={t}
+                className="min-h-11 flex-col gap-0.5 px-1 text-xs sm:min-h-7 sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm"
+              >
+                <Icon aria-hidden="true" />
+                {TAB_LABEL[t]}
+              </TabsTrigger>
+            );
+          })}
         </TabsList>
         <TabsContent value="vacancy">
           <VacancyOverview vacancy={vacancy} />
@@ -165,7 +196,10 @@ export function VacancyDetailPage({
           <MatchOverview vacancy={vacancy} match={match} matching={matching} />
         </TabsContent>
         <TabsContent value="history">
-          <HistoryPanel vacancyId={vacancy.id} />
+          <HistoryPanel
+            vacancyId={vacancy.id}
+            onMoved={(state) => update((d) => ({ ...d, vacancy: { ...d.vacancy, ...state } }))}
+          />
         </TabsContent>
         <TabsContent value="contacts">
           <ContactsTab vacancyId={vacancy.id} />

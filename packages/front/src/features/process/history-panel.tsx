@@ -1,3 +1,4 @@
+import type { VacancyProcess } from "@apply/shared";
 import { useState } from "react";
 import { LoadFailure, LoadingBlock } from "@/components/load-state";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,7 +16,14 @@ import { VacancyStatusBadge } from "./vacancy-status-badge";
  * Historial de la vacante (#92): estado actual con «Mover a…», los pasos del flujo y los
  * cambios de estado con su dirección y su nota.
  */
-export function HistoryPanel({ vacancyId }: { vacancyId: string }) {
+export function HistoryPanel({
+  vacancyId,
+  onMoved,
+}: {
+  vacancyId: string;
+  /** Avisa el nuevo estado, para que el encabezado de la vacante lo refleje. */
+  onMoved?: (state: Pick<VacancyProcess, "status" | "discardReason">) => void;
+}) {
   const { load, reload, move } = useVacancyProcess(vacancyId);
   const [moveTarget, setMoveTarget] = useState<MoveTarget>(null);
   const syncStatus = useReplySyncStatus();
@@ -45,7 +53,11 @@ export function HistoryPanel({ vacancyId }: { vacancyId: string }) {
           channels={channels}
           target={moveTarget}
           onTargetChange={setMoveTarget}
-          onMove={move}
+          onMove={async (req) => {
+            const moved = await move(req);
+            if (moved) onMoved?.({ status: req.to, discardReason: req.discardReason ?? null });
+            return moved;
+          }}
         />
       </CardHeader>
       <CardContent className="flex flex-col gap-6">

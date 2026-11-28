@@ -36,9 +36,13 @@ describe("ContactsPanel (REQ-002, REQ-005)", () => {
     );
   });
 
-  it("sin contactos lo dice", () => {
+  it("sin contactos lo dice y ofrece agregar el primero", () => {
     renderPanel({ contacts: [] });
-    expect(screen.getByText("Sin contactos todavía.")).toBeTruthy();
+    const empty = screen.getByText("Sin contactos todavía").closest("[data-id='empty-state']");
+    fireEvent.click(within(empty as HTMLElement).getByRole("button", { name: "Agregar contacto" }));
+    // Con el formulario abierto, el estado vacío deja su lugar al formulario (#94).
+    expect(screen.queryByText("Sin contactos todavía")).toBeNull();
+    expect(screen.getByLabelText("Nombre")).toBeTruthy();
   });
 
   it("marca y desmarca el inicio de proceso", () => {

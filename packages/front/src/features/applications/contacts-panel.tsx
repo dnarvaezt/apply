@@ -1,6 +1,7 @@
 import type { ApplicationContact, ContactInput, NewApplicationContactRequest } from "@apply/shared";
-import { Flag, Pencil, UserPlus } from "lucide-react";
+import { Flag, Pencil, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
+import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import { ContactForm } from "./contact-form";
@@ -25,17 +26,35 @@ export function ContactsPanel({
     return saved;
   };
 
+  const addButton = (
+    <Button variant="outline" onClick={() => setEditing("new")}>
+      <UserPlus /> Agregar contacto
+    </Button>
+  );
+  const empty = contacts.length === 0;
+
   return (
     <section
       className="flex flex-col gap-3"
       data-id="contacts-panel"
       aria-labelledby="contacts-title"
     >
-      <h3 id="contacts-title" className="font-medium">
-        Contactos
-      </h3>
-      {contacts.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Sin contactos todavía.</p>
+      <div
+        className="flex flex-wrap items-center justify-between gap-2"
+        data-id="contacts-panel__header"
+      >
+        <h3 id="contacts-title" className="font-medium">
+          Contactos
+        </h3>
+        {!empty && editing !== "new" && addButton}
+      </div>
+      {empty ? (
+        editing !== "new" && (
+          <EmptyState title="Sin contactos todavía" icon={Users} action={addButton}>
+            Guarda a la reclutadora, a quien te entrevista o a quien te refirió, con su correo o
+            LinkedIn, y marca con quién empezó el proceso.
+          </EmptyState>
+        )
       ) : (
         <ul className="flex flex-col gap-2" data-id="contacts-panel__list">
           {contacts.map((c) =>
@@ -59,16 +78,12 @@ export function ContactsPanel({
           )}
         </ul>
       )}
-      {editing === "new" ? (
+      {editing === "new" && (
         <ContactForm
           submitLabel="Agregar contacto"
           onSubmit={async (req) => closeIfSaved(await onAdd(req))}
           onCancel={close}
         />
-      ) : (
-        <Button variant="outline" className="self-start" onClick={() => setEditing("new")}>
-          <UserPlus /> Agregar contacto
-        </Button>
       )}
     </section>
   );
