@@ -1,25 +1,31 @@
+import { useState } from "react";
 import { LoadFailure, LoadingBlock } from "@/components/load-state";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ContactsPanel } from "@/features/applications/contacts-panel";
+import { Separator } from "@/components/ui/separator";
 import { ReplySyncNotice } from "@/features/applications/reply-sync-notice";
 import { useReplySyncStatus } from "@/features/applications/use-reply-sync-status";
 import { isGmailEnabled } from "@/features/gmail/gmail-enabled";
-import { MoveStatusDialog } from "./move-status-dialog";
+import { MoveStatusDialog, type MoveTarget } from "./move-status-dialog";
 import { StatusHistory } from "./status-history";
+import { StatusStepper } from "./status-stepper";
 import { useVacancyProcess } from "./use-vacancy-process";
 import { VacancyStatusBadge } from "./vacancy-status-badge";
 
-/** Proceso de la vacante (#80): estado actual, "Mover a…", historial con notas y contactos. */
-export function ProcessPanel({ vacancyId }: { vacancyId: string }) {
-  const { load, reload, move, ...contacts } = useVacancyProcess(vacancyId);
+/**
+ * Historial de la vacante (#92): estado actual con «Mover a…», los pasos del flujo y los
+ * cambios de estado con su dirección y su nota.
+ */
+export function HistoryPanel({ vacancyId }: { vacancyId: string }) {
+  const { load, reload, move } = useVacancyProcess(vacancyId);
+  const [moveTarget, setMoveTarget] = useState<MoveTarget>(null);
   const syncStatus = useReplySyncStatus();
 
   if (load.state === "loading")
-    return <LoadingBlock label="Cargando el proceso…" className="h-64" />;
+    return <LoadingBlock label="Cargando el historial…" className="h-64" />;
   if (load.state === "error") {
     return (
       <LoadFailure
-        title="No se pudo cargar el proceso"
+        title="No se pudo cargar el historial"
         message={load.message}
         onRetry={() => void reload()}
       />
@@ -28,25 +34,27 @@ export function ProcessPanel({ vacancyId }: { vacancyId: string }) {
 
   const { process, channels } = load.data;
   return (
-    <Card data-id="process-panel">
+    <Card data-id="history-panel">
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2" data-id="process-panel__status">
+        <div className="flex items-center gap-2" data-id="history-panel__status">
           <CardTitle>Estado</CardTitle>
           <VacancyStatusBadge status={process.status} discardReason={process.discardReason} />
         </div>
-        <MoveStatusDialog current={process.status} channels={channels} onMove={move} />
+        <MoveStatusDialog
+          current={process.status}
+          channels={channels}
+          target={moveTarget}
+          onTargetChange={setMoveTarget}
+          onMove={move}
+        />
       </CardHeader>
-      <CardContent className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-        <div className="flex flex-col gap-4" data-id="process-panel__history">
+      <CardContent className="flex flex-col gap-6">
+        <StatusStepper process={process} onSelect={setMoveTarget} />
+        <Separator />
+        <div className="flex flex-col gap-4" data-id="history-panel__changes">
           {isGmailEnabled() && <ReplySyncNotice status={syncStatus} />}
           <StatusHistory history={process.history} channels={channels} />
         </div>
-        <ContactsPanel
-          contacts={process.contacts}
-          onAdd={contacts.addContact}
-          onUpdate={contacts.updateContact}
-          onMarkProcessStart={contacts.markProcessStart}
-        />
       </CardContent>
     </Card>
   );

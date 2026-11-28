@@ -3,7 +3,7 @@ import type { MoveStatusRequest, StatusChange, VacancyProcess } from "@apply/sha
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHANNELS, contact } from "../applications/fixtures";
-import { ProcessPanel } from "./process-panel";
+import { HistoryPanel } from "./history-panel";
 
 afterEach(() => {
   cleanup();
@@ -69,20 +69,41 @@ const PROCESS: VacancyProcess = {
   contacts: [contact({ name: "Laura Gómez" })],
 };
 
-describe("ProcessPanel (#82)", () => {
-  it("muestra el estado actual, el historial con su nota y los contactos", async () => {
+describe("HistoryPanel (#82, #92)", () => {
+  it("muestra el estado actual, los pasos del flujo y los cambios con su nota, sin contactos", async () => {
     serve(PROCESS);
-    render(<ProcessPanel vacancyId="10" />);
+    render(<HistoryPanel vacancyId="10" />);
 
-    const status = (await screen.findByText("Estado")).closest("[data-id='process-panel__status']");
+    const status = (await screen.findByText("Estado")).closest("[data-id='history-panel__status']");
     expect(within(status as HTMLElement).getByText("Postulada")).toBeTruthy();
+    const steps = within(screen.getByRole("list", { name: "Pasos del proceso" })).getAllByRole(
+      "listitem",
+    );
+    expect(steps).toHaveLength(7);
+    expect(steps.map((s) => s.getAttribute("data-state"))).toEqual([
+      "completed",
+      "active",
+      "inactive",
+      "inactive",
+      "inactive",
+      "inactive",
+      "inactive",
+    ]);
+    expect(steps[1]?.getAttribute("aria-current")).toBe("step");
+    // Cada paso se ilustra con su ícono, no con un número (#92).
+    for (const step of steps) {
+      expect(step.querySelector("[data-slot='stepper-indicator'] svg")).toBeTruthy();
+      expect(step.querySelector("[data-slot='stepper-indicator']")?.textContent).toBe("");
+    }
     expect(screen.getByText("Enviado por el portal")).toBeTruthy();
-    expect(screen.getByText("Laura Gómez")).toBeTruthy();
+    expect(screen.getByText("Inicio")).toBeTruthy();
+    // Los contactos viven en su propio tab (#92).
+    expect(screen.queryByText("Laura Gómez")).toBeNull();
   });
 
   it("Mover a… con nota y canal deja el nuevo estado arriba del historial", async () => {
     const moves = serve(PROCESS);
-    render(<ProcessPanel vacancyId="10" />);
+    render(<HistoryPanel vacancyId="10" />);
     fireEvent.click(await screen.findByRole("button", { name: "Mover a…" }));
 
     const dialog = await screen.findByRole("dialog");
@@ -106,11 +127,71 @@ describe("ProcessPanel (#82)", () => {
       "Enviado por el portal",
     ]);
     expect(screen.getAllByText("LinkedIn", { exact: false }).length).toBeGreaterThan(0);
+    expect(screen.getByText("Avanza")).toBeTruthy();
+    const current = screen.getAllByRole("listitem").find((s) => s.getAttribute("aria-current"));
+    expect(current?.textContent).toContain("Entrevista");
+  });
+
+  it("al elegir un paso abre Mover a… con ese estado ya elegido", async () => {
+    const moves = serve(PROCESS);
+    render(<HistoryPanel vacancyId="10" />);
+    // El paso actual no se puede elegir: mover a él no cambia nada.
+    await screen.findByRole("button", { name: "Mover a Oferta" });
+    const current = screen
+      .getAllByRole("listitem")
+      .find((s) => s.getAttribute("aria-current"))
+      ?.querySelector("button") as HTMLButtonElement;
+    expect(current.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Mover a Oferta" }));
+
+    const dialog = await screen.findByRole("dialog");
+    const select = within(dialog).getByLabelText("Nuevo estado") as HTMLSelectElement;
+    expect(select.value).toBe("offer");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Mover" }));
+
+    await waitFor(() => expect(moves).toEqual([{ to: "offer" }]));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    const now = screen.getAllByRole("listitem").find((s) => s.getAttribute("aria-current"));
+    expect(now?.textContent).toContain("Oferta");
+  });
+
+  it("reabrir Mover a… desde el botón empieza sin estado elegido", async () => {
+    serve(PROCESS);
+    render(<HistoryPanel vacancyId="10" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Mover a Oferta" }));
+    fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Mover a…" }));
+    const dialog = await screen.findByRole("dialog");
+    expect((within(dialog).getByLabelText("Nuevo estado") as HTMLSelectElement).value).toBe("");
+  });
+
+  it("con el proceso abierto, Descartada está a la vista y abre Mover a… con ella elegida", async () => {
+    const moves = serve(PROCESS);
+    render(<HistoryPanel vacancyId="10" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Mover a Descartada" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect((within(dialog).getByLabelText("Nuevo estado") as HTMLSelectElement).value).toBe(
+      "discarded",
+    );
+    const reason = within(dialog).getByLabelText("Motivo del descarte");
+    expect(
+      within(reason).getByRole("option", { name: /vacante cerrada — cancelada/ }),
+    ).toBeTruthy();
+    fireEvent.change(reason, { target: { value: "closed" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Mover" }));
+
+    await waitFor(() => expect(moves).toEqual([{ to: "discarded", discardReason: "closed" }]));
+    // Ya descartada, el final alterno deja de ofrecerse: el camino termina en el descarte.
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Mover a Descartada" })).toBeNull(),
+    );
   });
 
   it("descartar exige el motivo antes de habilitar Mover y lo muestra en el estado", async () => {
     const moves = serve(PROCESS);
-    render(<ProcessPanel vacancyId="10" />);
+    render(<HistoryPanel vacancyId="10" />);
     fireEvent.click(await screen.findByRole("button", { name: "Mover a…" }));
     const dialog = await screen.findByRole("dialog");
 
@@ -126,8 +207,19 @@ describe("ProcessPanel (#82)", () => {
     fireEvent.click(submit);
 
     await waitFor(() => expect(moves).toEqual([{ to: "discarded", discardReason: "withdrawn" }]));
-    const status = screen.getByText("Estado").closest("[data-id='process-panel__status']");
+    const status = screen.getByText("Estado").closest("[data-id='history-panel__status']");
     expect(within(status as HTMLElement).getByText("Descartada (me retiré)")).toBeTruthy();
+    // El camino termina en el descarte con su motivo; los pasos no alcanzados no se muestran.
+    const steps = within(screen.getByRole("list", { name: "Pasos del proceso" })).getAllByRole(
+      "listitem",
+    );
+    expect(steps.map((s) => [s.textContent, s.getAttribute("data-state")])).toEqual([
+      ["Por postular", "completed"],
+      ["Postulada", "completed"],
+      ["Descartadame retiré", "active"],
+    ]);
+    expect(steps[2]?.getAttribute("aria-current")).toBe("step");
+    expect(screen.getByText("Descarta")).toBeTruthy();
   });
 
   it("si el proceso no carga muestra el error y Reintentar", async () => {
@@ -135,7 +227,7 @@ describe("ProcessPanel (#82)", () => {
       "fetch",
       vi.fn(async () => reply({ error: "Vacante no encontrada" }, 404)),
     );
-    render(<ProcessPanel vacancyId="10" />);
+    render(<HistoryPanel vacancyId="10" />);
     expect((await screen.findByRole("alert")).textContent).toContain("Vacante no encontrada");
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
   });

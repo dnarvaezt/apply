@@ -46,7 +46,7 @@ test("AC-007 (#22): la respuesta detectada aparece como evento automático con e
   const result = (await (await request.post(`${API}/gmail/sync`)).json()) as GmailSyncResult;
   expect(result).toMatchObject({ state: "synced", recorded: 1 });
 
-  await page.goto(`/vacancies/${vacancy.id}?tab=process`);
+  await page.goto(`/vacancies/${vacancy.id}?tab=history`);
   // La respuesta mueve la vacante a «En contacto» sola (#81): queda como cambio automático.
   const changes = page.locator('[data-id="status-history__item"]', { hasText: "En contacto" });
   await expect(changes).toHaveCount(1);

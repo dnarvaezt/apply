@@ -116,6 +116,13 @@ describe("proceso de la vacante (#80)", () => {
     expect((await vacancies.get(id))?.discardReason).toBeNull();
   });
 
+  it("acepta «sin respuesta» como motivo de descarte (#92)", async () => {
+    const { id } = await vacancies.create(newVacancy());
+    const discarded = await move(id, { to: "discarded", discardReason: "no_response" });
+    expect(discarded).toMatchObject({ status: "discarded", discardReason: "no_response" });
+    expect((await vacancies.get(id))?.discardReason).toBe("no_response");
+  });
+
   it("guarda la fecha en que ocurrió el cambio si se indica", async () => {
     const { id } = await vacancies.create(newVacancy());
     const p = await move(id, { to: "applied", occurredAt: "2026-01-05T10:00:00.000Z" });

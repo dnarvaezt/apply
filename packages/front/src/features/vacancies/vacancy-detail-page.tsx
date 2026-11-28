@@ -8,27 +8,29 @@ import { LoadFailure, LoadingBlock } from "@/components/load-state";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CvSection } from "@/features/cvs/cv-section";
-import { ProcessPanel } from "@/features/process/process-panel";
+import { ContactsTab } from "@/features/process/contacts-tab";
+import { HistoryPanel } from "@/features/process/history-panel";
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
 import { MatchOverview } from "./match-overview";
 import { VacancyMeta } from "./vacancy-meta";
 import { VacancyOverview } from "./vacancy-overview";
 
-export const DETAIL_TABS = ["vacancy", "cv", "match", "process"] as const;
+export const DETAIL_TABS = ["vacancy", "cv", "match", "history", "contacts"] as const;
 export type DetailTab = (typeof DETAIL_TABS)[number];
 
 const TAB_LABEL: Record<DetailTab, string> = {
   vacancy: "Vacante",
   cv: "CV",
   match: "Match",
-  process: "Proceso",
+  history: "Historial",
+  contacts: "Contactos",
 };
 
 /** Tab de la URL (`?tab=`); uno desconocido o ausente abre la vacante. */
 export function parseDetailTab(value: string | null): DetailTab {
-  // `application` era el tab de la línea de tiempo: los enlaces guardados abren el proceso.
-  if (value === "application") return "process";
+  // `application` y `process` fueron tabs anteriores del proceso: los enlaces guardados abren el historial.
+  if (value === "application" || value === "process") return "history";
   return DETAIL_TABS.find((t) => t === value) ?? "vacancy";
 }
 
@@ -136,7 +138,10 @@ export function VacancyDetailPage({
       </header>
 
       <Tabs value={tab} onValueChange={(next) => onSelectTab(parseDetailTab(String(next)))}>
-        <TabsList aria-label="Secciones de la vacante">
+        <TabsList
+          aria-label="Secciones de la vacante"
+          className="max-w-full justify-start overflow-x-auto"
+        >
           {DETAIL_TABS.map((t) => (
             <TabsTrigger key={t} value={t} className="px-3">
               {TAB_LABEL[t]}
@@ -159,8 +164,11 @@ export function VacancyDetailPage({
         <TabsContent value="match">
           <MatchOverview vacancy={vacancy} match={match} matching={matching} />
         </TabsContent>
-        <TabsContent value="process">
-          <ProcessPanel vacancyId={vacancy.id} />
+        <TabsContent value="history">
+          <HistoryPanel vacancyId={vacancy.id} />
+        </TabsContent>
+        <TabsContent value="contacts">
+          <ContactsTab vacancyId={vacancy.id} />
         </TabsContent>
       </Tabs>
     </div>

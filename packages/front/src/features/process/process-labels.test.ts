@@ -10,6 +10,7 @@ describe("etiquetas del proceso (#82)", () => {
 
   it("el descarte lleva su motivo y los demás estados no", () => {
     expect(statusText("discarded", "withdrawn")).toBe("Descartada (me retiré)");
+    expect(statusText("discarded", "no_response")).toBe("Descartada (sin respuesta)");
     expect(statusText("discarded", null)).toBe("Descartada");
     expect(statusText("interview", null)).toBe("Entrevista");
   });
