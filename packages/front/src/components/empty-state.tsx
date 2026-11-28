@@ -1,10 +1,14 @@
 import type { ReactNode } from "react";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 
+/** Estado vacío con su motivo; `children` dice qué hacer después. */
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed p-8 text-center">
-      <p className="font-medium">{title}</p>
-      {children && <div className="text-sm text-muted-foreground">{children}</div>}
-    </div>
+    <Empty className="border" data-id="empty-state">
+      <EmptyHeader>
+        <EmptyTitle>{title}</EmptyTitle>
+        {children && <EmptyDescription>{children}</EmptyDescription>}
+      </EmptyHeader>
+    </Empty>
   );
 }

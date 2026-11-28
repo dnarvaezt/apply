@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/empty-state";
 import { LoadFailure, LoadingBlock } from "@/components/load-state";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelectOption } from "@/components/ui/native-select";
 import { SelectField } from "@/features/applications/select-field";
 import { STATUS_LABEL } from "@/features/process/process-labels";
 import { VacancyStatusBadge } from "@/features/process/vacancy-status-badge";
@@ -107,11 +108,11 @@ function VacancyGrid({
           value={status}
           onChange={(s) => onStatus(s as VacancyStatus | "")}
         >
-          <option value="">Todos ({rows.length})</option>
+          <NativeSelectOption value="">Todos ({rows.length})</NativeSelectOption>
           {VACANCY_STATUSES.map((s) => (
-            <option key={s} value={s}>
+            <NativeSelectOption key={s} value={s}>
               {STATUS_LABEL[s]} ({count(s)})
-            </option>
+            </NativeSelectOption>
           ))}
         </SelectField>
       </div>

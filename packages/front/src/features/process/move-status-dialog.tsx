@@ -19,6 +19,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { ChannelField, OccurredAtField } from "@/features/applications/event-fields";
 import { localInputToIso } from "@/features/applications/pipeline";
@@ -104,13 +105,13 @@ export function MoveStatusDialog({
             value={draft.to}
             onChange={(to) => set({ to: to as VacancyStatus })}
           >
-            <option value="" disabled>
+            <NativeSelectOption value="" disabled>
               Elige un estado
-            </option>
+            </NativeSelectOption>
             {VACANCY_STATUSES.filter((s) => s !== current).map((s) => (
-              <option key={s} value={s}>
+              <NativeSelectOption key={s} value={s}>
                 {STATUS_LABEL[s]}
-              </option>
+              </NativeSelectOption>
             ))}
           </SelectField>
           {discarding && (
@@ -120,13 +121,13 @@ export function MoveStatusDialog({
               value={draft.reason}
               onChange={(reason) => set({ reason: reason as DiscardReason })}
             >
-              <option value="" disabled>
+              <NativeSelectOption value="" disabled>
                 Elige un motivo
-              </option>
+              </NativeSelectOption>
               {DISCARD_REASONS.map((r) => (
-                <option key={r} value={r}>
+                <NativeSelectOption key={r} value={r}>
                   {DISCARD_LABEL[r]}
-                </option>
+                </NativeSelectOption>
               ))}
             </SelectField>
           )}

@@ -1,8 +1,9 @@
 import type { EmailDraft } from "@apply/shared";
-import { Copy, Loader2, Mail } from "lucide-react";
+import { CircleAlert, Copy, Loader2, Mail } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { LoadFailure } from "@/components/load-state";
+import { Alert, AlertDescription } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
@@ -59,9 +60,10 @@ export function CvEmailMessage({ cvId }: { cvId: string }) {
         </Button>
       </div>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
+        <Alert variant="destructive">
+          <CircleAlert />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
       {message && <MessageText message={message} />}
     </section>

@@ -1,6 +1,7 @@
 import type { Channel } from "@apply/shared";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NativeSelectOption } from "@/components/ui/native-select";
 import { toLocalInput } from "./pipeline";
 import { SelectField } from "./select-field";
 
@@ -18,11 +19,11 @@ export function ChannelField({
 }) {
   return (
     <SelectField id={id} label="Canal" value={value} onChange={onChange}>
-      <option value="">Sin canal</option>
+      <NativeSelectOption value="">Sin canal</NativeSelectOption>
       {channels.map((c) => (
-        <option key={c.slug} value={c.slug}>
+        <NativeSelectOption key={c.slug} value={c.slug}>
           {c.name}
-        </option>
+        </NativeSelectOption>
       ))}
     </SelectField>
   );
