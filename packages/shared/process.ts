@@ -16,8 +16,11 @@ export const VACANCY_STATUSES = [
 ] as const;
 export type VacancyStatus = (typeof VACANCY_STATUSES)[number];
 
-/** Por qué se descartó: me rechazaron, me retiré o la vacante se cerró. */
-export const DISCARD_REASONS = ["rejected", "withdrawn", "closed"] as const;
+/**
+ * Por qué se descartó: me rechazaron, me retiré, la vacante se cerró o nunca respondieron
+ * (el final más común de una postulación del lado del aspirante).
+ */
+export const DISCARD_REASONS = ["rejected", "withdrawn", "closed", "no_response"] as const;
 export type DiscardReason = (typeof DISCARD_REASONS)[number];
 
 /** Quién movió el estado: la persona, o la app (envío del correo, respuesta de Gmail). */

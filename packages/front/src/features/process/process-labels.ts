@@ -15,6 +15,7 @@ export const DISCARD_LABEL: Record<DiscardReason, string> = {
   rejected: "me rechazaron",
   withdrawn: "me retiré",
   closed: "vacante cerrada",
+  no_response: "sin respuesta",
 };
 
 export type StatusTone = "idle" | "progress" | "positive" | "negative";

@@ -18,13 +18,13 @@ async function readProcess(request: APIRequestContext, vacancy: Vacancy) {
   return (await res.json()) as VacancyProcess;
 }
 
-/** El proceso vive en el tab "Proceso" del detalle de su vacante (#82). */
+/** El proceso vive en el tab "Historial" del detalle de su vacante (#92). */
 async function openProcess(page: Page, vacancy: Vacancy) {
-  await page.goto(`/vacancies/${vacancy.id}?tab=process`);
+  await page.goto(`/vacancies/${vacancy.id}?tab=history`);
   await expect(page.getByRole("heading", { name: vacancy.title })).toBeVisible();
 }
 
-const status = (page: Page) => page.locator('[data-id="process-panel__status"]');
+const status = (page: Page) => page.locator('[data-id="history-panel__status"]');
 const history = (page: Page) => page.locator('[data-id="status-history__item"]');
 
 async function moveTo(
@@ -74,6 +74,13 @@ test("#82: mover a Postulada con canal, fecha y nota deja el cambio en el histor
   await expect(history(page).first()).toContainText("Postulada");
   await expect(history(page).first()).toContainText("ATS");
   await expect(history(page).first()).toContainText("Enviado por el portal");
+  await expect(history(page).first()).toContainText("Avanza");
+  // El paso actual del flujo es Postulada y el anterior quedó completado (#92).
+  const steps = page.getByRole("list", { name: "Pasos del proceso" }).getByRole("listitem");
+  await expect(steps).toHaveCount(7);
+  await expect(steps.nth(1)).toHaveAttribute("aria-current", "step");
+  await expect(steps.nth(1)).toContainText("Postulada");
+  await expect(steps.nth(0)).toHaveAttribute("data-state", "completed");
 
   const stored = await readProcess(request, vacancy);
   expect(stored.status).toBe("applied");
@@ -113,24 +120,30 @@ test("#82: la lista de vacantes muestra el estado de cada una y filtra por estad
 
   await page.getByLabel("Estado").selectOption("discarded");
   await cards.filter({ hasText: "Descartada (vacante cerrada)" }).first().getByRole("link").click();
-  await page.getByRole("tab", { name: "Proceso", exact: true }).click();
-  await expect(page).toHaveURL(/[?&]tab=process/);
+  await page.getByRole("tab", { name: "Historial", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]tab=history/);
   await expect(status(page)).toContainText("Descartada (vacante cerrada)");
 });
 
-test("#82: el enlace viejo ?tab=application abre el tab Proceso", async ({ page, request }) => {
+test("#92: los enlaces viejos ?tab=application y ?tab=process abren el Historial", async ({
+  page,
+  request,
+}) => {
   const vacancy = await createVacancy(request);
-  await page.goto(`/vacancies/${vacancy.id}?tab=application`);
-  await expect(page.getByRole("tab", { name: "Proceso", exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
-  await expect(status(page)).toContainText("Por postular");
+  for (const old of ["application", "process"]) {
+    await page.goto(`/vacancies/${vacancy.id}?tab=${old}`);
+    await expect(page.getByRole("tab", { name: "Historial", exact: true })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(status(page)).toContainText("Por postular");
+  }
 });
 
 test("#82: registrar un contacto y moverse a Entrevista con su nota", async ({ page, request }) => {
   const vacancy = await createVacancy(request);
-  await openProcess(page, vacancy);
+  // Los contactos tienen su propio tab (#92).
+  await page.goto(`/vacancies/${vacancy.id}?tab=contacts`);
 
   const contacts = page.locator('[data-id="contacts-panel"]');
   await contacts.getByRole("button", { name: "Agregar contacto" }).click();
@@ -144,6 +157,8 @@ test("#82: registrar un contacto y moverse a Entrevista con su nota", async ({ p
   await expect(laura).toContainText("Laura Gómez");
   await expect(laura).toContainText("Inicio del proceso");
 
+  await page.getByRole("tab", { name: "Historial", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]tab=history/);
   await moveTo(page, "applied");
   await moveTo(page, "interview", {
     channel: "linkedin",
