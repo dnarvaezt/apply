@@ -152,10 +152,16 @@ describe("HistoryPanel (#82, #92)", () => {
     await waitFor(() => expect(moves).toEqual([{ to: "discarded", discardReason: "withdrawn" }]));
     const status = screen.getByText("Estado").closest("[data-id='history-panel__status']");
     expect(within(status as HTMLElement).getByText("Descartada (me retiré)")).toBeTruthy();
-    // El flujo se corta en el paso desde el que se descartó.
-    const current = screen.getAllByRole("listitem").find((s) => s.getAttribute("aria-current"));
-    expect(current?.textContent).toContain("Postulada");
-    expect(current?.textContent).toContain("Descartada (me retiré)");
+    // El camino termina en el descarte con su motivo; los pasos no alcanzados no se muestran.
+    const steps = within(screen.getByRole("list", { name: "Pasos del proceso" })).getAllByRole(
+      "listitem",
+    );
+    expect(steps.map((s) => [s.textContent, s.getAttribute("data-state")])).toEqual([
+      ["Por postular", "completed"],
+      ["Postulada", "completed"],
+      ["Descartadame retiré", "active"],
+    ]);
+    expect(steps[2]?.getAttribute("aria-current")).toBe("step");
     expect(screen.getByText("Descarta")).toBeTruthy();
   });
 

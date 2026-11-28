@@ -1,15 +1,19 @@
 import type { DiscardReason, VacancyProcess } from "@apply/shared";
 import { cn } from "cn";
 import {
+  Ban,
   Bookmark,
   Check,
   ClipboardCheck,
   Handshake,
+  Hourglass,
+  LogOut,
   type LucideIcon,
   MessagesSquare,
   Send,
   Trophy,
   Users,
+  UserX,
   X,
 } from "lucide-react";
 import {
@@ -33,9 +37,52 @@ const STEP_ICON: Record<FlowStatus, LucideIcon> = {
   hired: Trophy,
 };
 
+/** Ícono del final de un descarte, según quién lo cerró y por qué. */
+const DISCARD_ICON: Record<DiscardReason, LucideIcon> = {
+  rejected: UserX,
+  withdrawn: LogOut,
+  closed: Ban,
+  no_response: Hourglass,
+};
+
+interface Step {
+  key: string;
+  label: string;
+  /** Motivo del descarte, bajo el título del paso final. */
+  detail?: string;
+  icon: LucideIcon;
+}
+
 /**
- * Pasos del flujo de la vacante: los recorridos, el actual y los que faltan. Si se descartó,
- * el paso donde se cortó lo dice. Horizontal en escritorio, vertical en móvil.
+ * Pasos que muestra el stepper. En curso o contratada: el flujo completo. Descartada: los
+ * pasos alcanzados y, al final, el descarte con su motivo; los que no se alcanzaron no van.
+ */
+function stepsOf(process: Pick<VacancyProcess, "status" | "history" | "discardReason">): {
+  steps: Step[];
+  current: number;
+  cut: boolean;
+} {
+  const { step, cut } = flowPosition(process);
+  const flow = (cut ? FLOW_STATUSES.slice(0, step) : FLOW_STATUSES).map((status) => ({
+    key: status,
+    label: STATUS_LABEL[status],
+    icon: STEP_ICON[status],
+  }));
+  if (!cut) return { steps: flow, current: step, cut };
+  const reason = process.discardReason;
+  const end: Step = {
+    key: "discarded",
+    label: STATUS_LABEL.discarded,
+    detail: reason ? DISCARD_LABEL[reason] : undefined,
+    icon: reason ? DISCARD_ICON[reason] : X,
+  };
+  return { steps: [...flow, end], current: flow.length + 1, cut };
+}
+
+/**
+ * Camino de la vacante: los pasos recorridos, el actual y los que faltan. Termina en
+ * «Contratada» o, si se descartó, en un paso final con el motivo. Horizontal en escritorio,
+ * vertical en móvil.
  */
 export function StatusStepper({
   process,
@@ -43,31 +90,28 @@ export function StatusStepper({
   process: Pick<VacancyProcess, "status" | "history" | "discardReason">;
 }) {
   const vertical = useIsMobile();
-  const { step: current, cut } = flowPosition(process);
-  const last = FLOW_STATUSES.length;
+  const { steps, current, cut } = stepsOf(process);
+  const last = steps.length;
 
   return (
     <Stepper
       value={current}
       orientation={vertical ? "vertical" : "horizontal"}
-      indicators={{
-        completed: <Check className="size-4" aria-hidden="true" />,
-        active: cut && <X className="size-4" aria-hidden="true" />,
-      }}
+      indicators={{ completed: <Check className="size-4" aria-hidden="true" /> }}
       role="list"
       aria-label="Pasos del proceso"
       className="group/stepper-nav flex data-[orientation=vertical]:flex-col"
       data-id="status-stepper"
     >
-      {FLOW_STATUSES.map((status, index) => {
+      {steps.map(({ key, label, detail, icon: Icon }, index) => {
         const step = index + 1;
         const isCurrent = step === current;
-        const Icon = STEP_ICON[status];
+        const isDiscard = cut && step === last;
         return (
           <StepperItem
-            key={status}
+            key={key}
             step={step}
-            completed={step === last && isCurrent}
+            completed={step === last && isCurrent && !cut}
             role="listitem"
             aria-current={isCurrent ? "step" : undefined}
             className="items-start group-data-[orientation=horizontal]/stepper-nav:items-start"
@@ -77,18 +121,22 @@ export function StatusStepper({
               <StepperIndicator
                 className={cn(
                   "size-8",
-                  cut &&
-                    isCurrent &&
-                    "data-[state=active]:bg-destructive data-[state=active]:text-white",
+                  isDiscard && "data-[state=active]:bg-destructive data-[state=active]:text-white",
                 )}
               >
                 <Icon className="size-4" aria-hidden="true" />
               </StepperIndicator>
-              <StepLabel
-                label={STATUS_LABEL[status]}
-                isCurrent={isCurrent}
-                discardReason={cut && isCurrent ? process.discardReason : undefined}
-              />
+              <span className="flex flex-col text-xs leading-tight">
+                <span
+                  className={cn(
+                    isCurrent ? "font-medium" : "text-muted-foreground",
+                    isDiscard && "text-destructive",
+                  )}
+                >
+                  {label}
+                </span>
+                {detail && <span className="text-destructive">{detail}</span>}
+              </span>
             </div>
             {step < last && (
               <StepperSeparator className="group-data-[orientation=horizontal]/stepper-nav:mt-4 group-data-[orientation=vertical]/stepper-nav:ms-3.75 group-data-[orientation=vertical]/stepper-nav:h-5 data-[state=completed]:bg-primary" />
@@ -97,26 +145,5 @@ export function StatusStepper({
         );
       })}
     </Stepper>
-  );
-}
-
-function StepLabel({
-  label,
-  isCurrent,
-  discardReason,
-}: {
-  label: string;
-  isCurrent: boolean;
-  discardReason?: DiscardReason | null;
-}) {
-  return (
-    <span className="flex flex-col text-xs leading-tight">
-      <span className={isCurrent ? "font-medium" : "text-muted-foreground"}>{label}</span>
-      {discardReason !== undefined && (
-        <span className="text-destructive">
-          Descartada{discardReason && ` (${DISCARD_LABEL[discardReason]})`}
-        </span>
-      )}
-    </span>
   );
 }

@@ -123,6 +123,11 @@ test("#82: la lista de vacantes muestra el estado de cada una y filtra por estad
   await page.getByRole("tab", { name: "Historial", exact: true }).click();
   await expect(page).toHaveURL(/[?&]tab=history/);
   await expect(status(page)).toContainText("Descartada (vacante cerrada)");
+  // El camino termina en el descarte con su motivo, sin los pasos que no se alcanzaron (#92).
+  const steps = page.getByRole("list", { name: "Pasos del proceso" }).getByRole("listitem");
+  await expect(steps.last()).toContainText("vacante cerrada");
+  await expect(steps.last()).toHaveAttribute("aria-current", "step");
+  await expect(steps.filter({ hasText: "Contratada" })).toHaveCount(0);
 });
 
 test("#92: los enlaces viejos ?tab=application y ?tab=process abren el Historial", async ({
