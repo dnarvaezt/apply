@@ -1,9 +1,10 @@
 import type { GmailConnectionState, GmailStatus } from "@apply/shared";
-import { Mail } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { CircleAlert, Mail } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/reui/alert";
+import { Badge, type BadgeProps } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 
-type BadgeVariant = "default" | "secondary" | "destructive" | "outline";
+type BadgeVariant = NonNullable<BadgeProps["variant"]>;
 
 interface StateCopy {
   badge: string;
@@ -99,13 +100,12 @@ export function GmailConnectionView({
         </p>
       )}
       {timedOut && (
-        <p
-          role="alert"
-          className="text-sm text-destructive"
-          data-id="gmail-connection-view__timeout"
-        >
-          No llegó la autorización de Google. Inténtalo de nuevo.
-        </p>
+        <Alert variant="destructive" data-id="gmail-connection-view__timeout">
+          <CircleAlert />
+          <AlertDescription>
+            No llegó la autorización de Google. Inténtalo de nuevo.
+          </AlertDescription>
+        </Alert>
       )}
       {copy.action && !waitingUrl && (
         <Button className="self-start" onClick={onConnect}>

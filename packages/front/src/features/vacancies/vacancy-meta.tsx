@@ -1,6 +1,6 @@
 import type { Vacancy } from "@apply/shared";
 import { ExternalLink } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 
 /** Empresa, ubicación, seniority, idioma, plataforma y enlace a la fuente. */
 export function VacancyMeta({ vacancy }: { vacancy: Vacancy }) {

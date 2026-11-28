@@ -1,6 +1,6 @@
 import type { Vacancy } from "@apply/shared";
 import { ExternalLink } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { describePostedAt } from "./poster-form";
 

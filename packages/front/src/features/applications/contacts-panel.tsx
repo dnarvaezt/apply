@@ -1,7 +1,7 @@
 import type { ApplicationContact, ContactInput, NewApplicationContactRequest } from "@apply/shared";
 import { Flag, Pencil, UserPlus } from "lucide-react";
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/components/reui/badge";
 import { Button } from "@/components/ui/button";
 import { ContactForm } from "./contact-form";
 

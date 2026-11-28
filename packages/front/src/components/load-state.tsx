@@ -1,17 +1,19 @@
-import { RotateCw } from "lucide-react";
+import { CircleAlert, RotateCw } from "lucide-react";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/reui/alert";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-/** Bloque gris mientras carga; `label` lo anuncia a los lectores de pantalla. */
+/** Esqueleto mientras carga; `label` lo anuncia a los lectores de pantalla. */
 export function LoadingBlock({ label, className }: { label?: string; className?: string }) {
   return (
-    <div aria-busy="true" className={cn("h-40 animate-pulse rounded-xl bg-muted", className)}>
+    <Skeleton aria-busy="true" className={cn("h-40 rounded-xl", className)} data-id="loading-block">
       {label && (
         <span className="sr-only" role="status">
           {label}
         </span>
       )}
-    </div>
+    </Skeleton>
   );
 }
 
@@ -26,15 +28,15 @@ export function LoadFailure({
   onRetry: () => void;
 }) {
   return (
-    <div
-      role="alert"
-      className="flex flex-col items-center gap-3 rounded-lg border p-8 text-center"
-    >
-      <p className="font-medium">{title}</p>
-      <p className="text-sm text-muted-foreground">{message}</p>
-      <Button variant="outline" onClick={onRetry}>
-        <RotateCw /> Reintentar
-      </Button>
-    </div>
+    <Alert variant="destructive" data-id="load-failure">
+      <CircleAlert />
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription>{message}</AlertDescription>
+      <AlertAction>
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          <RotateCw /> Reintentar
+        </Button>
+      </AlertAction>
+    </Alert>
   );
 }

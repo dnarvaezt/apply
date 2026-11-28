@@ -1,5 +1,5 @@
-import { RotateCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { LoadFailure } from "@/components/load-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import { GmailConnectionView } from "./gmail-connection-view";
 import { useGmailConnection } from "./use-gmail-connection";
 
@@ -14,8 +14,8 @@ export function GmailPage() {
         aria-busy="true"
         data-id="gmail-page"
       >
-        <div className="h-5 w-48 animate-pulse rounded bg-muted" />
-        <div className="h-4 w-full animate-pulse rounded bg-muted" />
+        <Skeleton className="h-5 w-48" />
+        <Skeleton className="h-4 w-full" />
         <span className="sr-only" role="status">
           Consultando Gmail…
         </span>
@@ -25,16 +25,12 @@ export function GmailPage() {
 
   if (load.state === "error") {
     return (
-      <div
-        role="alert"
-        className="flex max-w-2xl flex-col items-center gap-3 rounded-lg border p-8 text-center"
-        data-id="gmail-page"
-      >
-        <p className="font-medium">No se pudo consultar el estado de Gmail</p>
-        <p className="break-words text-sm text-muted-foreground">{load.message}</p>
-        <Button variant="outline" onClick={() => void reload()}>
-          <RotateCw /> Reintentar
-        </Button>
+      <div className="max-w-2xl" data-id="gmail-page">
+        <LoadFailure
+          title="No se pudo consultar el estado de Gmail"
+          message={load.message}
+          onRetry={() => void reload()}
+        />
       </div>
     );
   }

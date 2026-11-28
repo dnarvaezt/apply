@@ -1,7 +1,7 @@
 import type { Channel, TrackingMetrics } from "@apply/shared";
-import { RotateCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { LoadFailure } from "@/components/load-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { MetricsView } from "./metrics-view";
 
@@ -35,7 +35,7 @@ export function MetricsPage() {
     return (
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
         {["a", "b", "c", "d", "e", "f"].map((k) => (
-          <div key={k} className="h-28 animate-pulse rounded-xl bg-muted" />
+          <Skeleton key={k} className="h-28 rounded-xl" />
         ))}
         <span className="sr-only" role="status">
           Calculando métricas…
@@ -46,16 +46,11 @@ export function MetricsPage() {
 
   if (load.state === "error") {
     return (
-      <div
-        role="alert"
-        className="flex flex-col items-center gap-3 rounded-lg border p-8 text-center"
-      >
-        <p className="font-medium">No se pudieron calcular las métricas</p>
-        <p className="text-sm text-muted-foreground">{load.message}</p>
-        <Button variant="outline" onClick={() => void reload()}>
-          <RotateCw /> Reintentar
-        </Button>
-      </div>
+      <LoadFailure
+        title="No se pudieron calcular las métricas"
+        message={load.message}
+        onRetry={() => void reload()}
+      />
     );
   }
 

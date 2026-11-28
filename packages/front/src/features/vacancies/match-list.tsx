@@ -1,6 +1,6 @@
 import type { RequirementMatch } from "@apply/shared";
-import { LEVEL_STYLE } from "@/components/level-style";
-import { Badge } from "@/components/ui/badge";
+import { LEVEL_VARIANT } from "@/components/level-style";
+import { Badge } from "@/components/reui/badge";
 
 export function MatchList({
   title,
@@ -23,7 +23,7 @@ export function MatchList({
               <span>{item}</span>
               {m && (
                 <Badge
-                  className={LEVEL_STYLE[m.level]}
+                  variant={LEVEL_VARIANT[m.level]}
                   title={
                     m.evidence
                       ? `Evidencia: ${m.evidence.file} › ${m.evidence.heading}`
