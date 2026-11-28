@@ -1,26 +1,57 @@
 import type { Vacancy } from "@apply/shared";
-import { ExternalLink } from "lucide-react";
-import { Badge } from "@/components/reui/badge";
+import {
+  Building2,
+  ExternalLink,
+  Languages,
+  type LucideIcon,
+  MapPin,
+  TrendingUp,
+} from "lucide-react";
+import type { ReactNode } from "react";
 
-/** Empresa, ubicación, seniority, idioma, plataforma y enlace a la fuente. */
+const LANGUAGE_LABEL: Record<Vacancy["language"], string> = { es: "Español", en: "Inglés" };
+
+/** Nombre legible de la plataforma: `linkedin` → `Linkedin`. */
+const platformName = (slug: string) => slug.charAt(0).toUpperCase() + slug.slice(1);
+
+/** Empresa, ubicación, seniority, idioma y enlace a la publicación original. */
 export function VacancyMeta({ vacancy }: { vacancy: Vacancy }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-      <span className="font-medium text-foreground">{vacancy.company}</span>
-      {vacancy.location && <Badge variant="outline">{vacancy.location}</Badge>}
-      {vacancy.seniority && <Badge variant="outline">{vacancy.seniority}</Badge>}
-      <Badge variant="secondary">{vacancy.language.toUpperCase()}</Badge>
-      <Badge variant="outline">{vacancy.platform}</Badge>
-      {vacancy.sourceUrl && (
-        <a
-          href={vacancy.sourceUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 underline"
-        >
-          fuente <ExternalLink className="size-3" />
-        </a>
-      )}
-    </div>
+    <ul
+      className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground"
+      aria-label="Datos de la vacante"
+      data-id="vacancy-meta"
+    >
+      <MetaItem icon={Building2}>
+        <span className="font-medium text-foreground">{vacancy.company}</span>
+      </MetaItem>
+      {vacancy.location && <MetaItem icon={MapPin}>{vacancy.location}</MetaItem>}
+      {vacancy.seniority && <MetaItem icon={TrendingUp}>{vacancy.seniority}</MetaItem>}
+      <MetaItem icon={Languages}>{LANGUAGE_LABEL[vacancy.language]}</MetaItem>
+      <li className="inline-flex items-center">
+        {vacancy.sourceUrl ? (
+          <a
+            href={vacancy.sourceUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-6 items-center gap-1 text-foreground underline underline-offset-2"
+          >
+            Ver en {platformName(vacancy.platform)}{" "}
+            <ExternalLink className="size-3.5" aria-hidden="true" />
+          </a>
+        ) : (
+          <span>Fuente: {platformName(vacancy.platform)}</span>
+        )}
+      </li>
+    </ul>
+  );
+}
+
+function MetaItem({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return (
+    <li className="inline-flex min-w-0 items-center gap-1.5">
+      <Icon className="size-4 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 break-words">{children}</span>
+    </li>
   );
 }

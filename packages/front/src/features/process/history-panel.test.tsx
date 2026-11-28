@@ -134,7 +134,8 @@ describe("HistoryPanel (#82, #92)", () => {
 
   it("al elegir un paso abre Mover a… con ese estado ya elegido", async () => {
     const moves = serve(PROCESS);
-    render(<HistoryPanel vacancyId="10" />);
+    const onMoved = vi.fn();
+    render(<HistoryPanel vacancyId="10" onMoved={onMoved} />);
     // El paso actual no se puede elegir: mover a él no cambia nada.
     await screen.findByRole("button", { name: "Mover a Oferta" });
     const current = screen
@@ -151,6 +152,8 @@ describe("HistoryPanel (#82, #92)", () => {
 
     await waitFor(() => expect(moves).toEqual([{ to: "offer" }]));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // El encabezado de la vacante se entera del nuevo estado (#94).
+    expect(onMoved).toHaveBeenCalledWith({ status: "offer", discardReason: null });
     const now = screen.getAllByRole("listitem").find((s) => s.getAttribute("aria-current"));
     expect(now?.textContent).toContain("Oferta");
   });

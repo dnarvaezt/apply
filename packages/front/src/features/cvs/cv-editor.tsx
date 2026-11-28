@@ -1,5 +1,15 @@
 import type { CvDoc, CvMeta } from "@apply/shared";
-import { Copy, FileDown, FileText, Loader2, Maximize, Save, Trash2 } from "lucide-react";
+import {
+  Copy,
+  Eye,
+  FileDown,
+  FileText,
+  Loader2,
+  Maximize,
+  Pencil,
+  Save,
+  Trash2,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -51,6 +61,7 @@ function CvDocEditor({
   const [markdown, setMarkdown] = useState(doc.markdown);
   const [title, setTitle] = useState(doc.title);
   const [exporting, setExporting] = useState(false);
+  const [view, setView] = useState<"edit" | "preview">("preview");
   const previewRef = useRef<HTMLDivElement>(null);
 
   const dirty = markdown !== cv.markdown || title !== cv.title;
@@ -105,15 +116,15 @@ function CvDocEditor({
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-id="cv-editor">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center" data-id="cv-editor__header">
         <Input
-          className="max-w-sm"
+          className="sm:max-w-sm"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           aria-label="Título del CV"
         />
-        {dirty && <Badge variant="outline">sin guardar</Badge>}
-        <div className="ml-auto flex flex-wrap gap-2">
+        <div className="flex items-center gap-2">
+          {dirty && <Badge variant="warning-light">sin guardar</Badge>}
           <Button
             variant="outline"
             size="sm"
@@ -121,25 +132,6 @@ function CvDocEditor({
             disabled={!dirty}
           >
             <Save /> Guardar
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              navigator.clipboard.writeText(markdown).then(() => toast.success("Markdown copiado"))
-            }
-          >
-            <Copy /> Copiar MD
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => download(new Blob([markdown], { type: "text/markdown" }), `${cv.id}.md`)}
-          >
-            <FileText /> .md
-          </Button>
-          <Button size="sm" onClick={exportPdf} disabled={exporting}>
-            {exporting ? <Loader2 className="animate-spin" /> : <FileDown />} PDF
           </Button>
           <ConfirmDialog
             trigger={
@@ -155,11 +147,59 @@ function CvDocEditor({
         </div>
       </div>
 
-      <Tabs defaultValue="preview">
-        <TabsList>
-          <TabsTrigger value="edit">Editar</TabsTrigger>
-          <TabsTrigger value="preview">Vista previa</TabsTrigger>
-        </TabsList>
+      <Tabs value={view} onValueChange={(next) => setView(next === "edit" ? "edit" : "preview")}>
+        <div
+          className="flex flex-wrap items-center justify-between gap-2"
+          data-id="cv-editor__toolbar"
+        >
+          <TabsList>
+            <TabsTrigger value="edit">
+              <Pencil aria-hidden="true" />
+              Editar
+            </TabsTrigger>
+            <TabsTrigger value="preview">
+              <Eye aria-hidden="true" />
+              Vista previa
+            </TabsTrigger>
+          </TabsList>
+          <div className="flex items-center gap-1" data-id="cv-editor__export">
+            {view === "preview" && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={showFullscreen}
+                aria-label="Pantalla completa"
+              >
+                <Maximize />
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                navigator.clipboard
+                  .writeText(markdown)
+                  .then(() => toast.success("Markdown copiado"))
+              }
+              aria-label="Copiar Markdown"
+            >
+              <Copy /> Copiar
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                download(new Blob([markdown], { type: "text/markdown" }), `${cv.id}.md`)
+              }
+              aria-label="Descargar Markdown"
+            >
+              <FileText /> .md
+            </Button>
+            <Button size="sm" onClick={exportPdf} disabled={exporting}>
+              {exporting ? <Loader2 className="animate-spin" /> : <FileDown />} PDF
+            </Button>
+          </div>
+        </div>
         <TabsContent value="edit">
           <Textarea
             className="min-h-[60vh] resize-y font-mono text-[13px] leading-relaxed"
@@ -169,14 +209,11 @@ function CvDocEditor({
             spellCheck
           />
         </TabsContent>
-        <TabsContent value="preview" className="flex flex-col gap-2">
-          <Button variant="outline" size="sm" className="self-end" onClick={showFullscreen}>
-            <Maximize /> Pantalla completa
-          </Button>
+        <TabsContent value="preview">
           <div
             ref={previewRef}
             data-id="cv-preview-frame"
-            className="max-h-[75vh] min-h-[40vh] overflow-auto rounded-xl border bg-muted/40 p-6 [&:fullscreen]:max-h-none [&:fullscreen]:rounded-none [&:fullscreen]:border-0 [&:fullscreen]:bg-muted"
+            className="max-h-[75vh] min-h-[40vh] overflow-auto rounded-xl border bg-muted/40 p-2 sm:p-6 [&:fullscreen]:max-h-none [&:fullscreen]:rounded-none [&:fullscreen]:border-0 [&:fullscreen]:bg-muted"
           >
             <CvPreview markdown={markdown} />
           </div>

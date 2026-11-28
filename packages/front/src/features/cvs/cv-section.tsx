@@ -1,5 +1,5 @@
 import type { CvDoc, CvMeta, MatchReport } from "@apply/shared";
-import { Sparkles, X } from "lucide-react";
+import { FileText, Sparkles, X } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
@@ -47,7 +47,7 @@ export function CvSection({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {!cv && (
-          <EmptyState title="Aún no hay un CV para esta vacante">
+          <EmptyState title="Aún no hay un CV para esta vacante" icon={FileText}>
             Genéralo con tu perfil; Claude lo alinea a los requisitos.
           </EmptyState>
         )}

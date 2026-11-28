@@ -1,7 +1,10 @@
 import type { RequirementMatch } from "@apply/shared";
+import { FileSearch } from "lucide-react";
 import { LEVEL_VARIANT } from "@/components/level-style";
 import { Badge } from "@/components/reui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
+/** Requisitos con su nivel de match y, a la vista, la sección del perfil que lo respalda. */
 export function MatchList({
   title,
   items,
@@ -13,30 +16,42 @@ export function MatchList({
 }) {
   if (items.length === 0) return null;
   return (
-    <div className="flex flex-col gap-1.5">
-      <h4 className="text-sm font-medium">{title}</h4>
-      <ul className="flex flex-col gap-1">
-        {items.map((item) => {
-          const m = matches?.find((r) => r.requirement === item);
-          return (
-            <li key={item} className="flex items-start justify-between gap-2 text-sm">
-              <span>{item}</span>
-              {m && (
-                <Badge
-                  variant={LEVEL_VARIANT[m.level]}
-                  title={
-                    m.evidence
-                      ? `Evidencia: ${m.evidence.file} › ${m.evidence.heading}`
-                      : "Sin evidencia clara en tu perfil"
-                  }
-                >
-                  {m.level}
-                </Badge>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <Card data-id="match-list">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          {title}
+          <Badge variant="secondary">{items.length}</Badge>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ul className="flex flex-col divide-y" aria-label={title}>
+          {items.map((item) => {
+            const m = matches?.find((r) => r.requirement === item);
+            return (
+              <li
+                key={item}
+                className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0 text-sm"
+                data-id="match-list__item"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 break-words">{item}</span>
+                  {m && <Badge variant={LEVEL_VARIANT[m.level]}>{m.level}</Badge>}
+                </div>
+                {m && (
+                  <span className="inline-flex items-start gap-1.5 text-xs text-muted-foreground">
+                    <FileSearch className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 break-words">
+                      {m.evidence
+                        ? `Evidencia: ${m.evidence.file} › ${m.evidence.heading}`
+                        : "Sin evidencia clara en tu perfil"}
+                    </span>
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }
