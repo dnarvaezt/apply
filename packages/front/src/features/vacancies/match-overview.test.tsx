@@ -35,6 +35,12 @@ describe("MatchOverview (#94)", () => {
     expect(levels).toEqual(["fuerte1", "parcial0", "débil2"]);
   });
 
+  it("cada lista muestra cuántos requisitos cubre el perfil sobre el total (sin contar los débiles)", () => {
+    render(<MatchOverview vacancy={VACANCY} match={MATCH} matching={false} />);
+    expect(screen.getByLabelText("1 de 2 cubiertos").textContent).toBe("1/2");
+    expect(screen.getByLabelText("0 de 1 cubiertos").textContent).toBe("0/1");
+  });
+
   it("deja la evidencia de cada requisito a la vista, sin depender del cursor", () => {
     render(<MatchOverview vacancy={VACANCY} match={MATCH} matching={false} />);
     const must = within(screen.getByRole("list", { name: "Obligatorios" })).getAllByRole(
@@ -50,5 +56,6 @@ describe("MatchOverview (#94)", () => {
     expect(screen.getByText("calculando…")).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Requisitos por nivel" })).toBeNull();
     expect(screen.queryByText(/Evidencia|Sin evidencia/)).toBeNull();
+    expect(screen.queryByLabelText(/cubiertos/)).toBeNull();
   });
 });

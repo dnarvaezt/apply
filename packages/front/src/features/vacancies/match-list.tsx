@@ -15,12 +15,27 @@ export function MatchList({
   matches?: RequirementMatch[];
 }) {
   if (items.length === 0) return null;
+  const levels = items.map((item) => matches?.find((r) => r.requirement === item)?.level);
+  // «Débil» es un hueco del perfil; fuerte y parcial cuentan como cubiertos.
+  const covered = levels.filter((l) => l !== undefined && l !== "débil").length;
+  const counted = matches !== undefined && levels.some((l) => l !== undefined);
   return (
     <Card data-id="match-list">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           {title}
-          <Badge variant="secondary">{items.length}</Badge>
+          {counted ? (
+            <Badge
+              variant="secondary"
+              className="tabular-nums"
+              aria-label={`${covered} de ${items.length} cubiertos`}
+              data-id="match-list__count"
+            >
+              {covered}/{items.length}
+            </Badge>
+          ) : (
+            <Badge variant="secondary">{items.length}</Badge>
+          )}
         </CardTitle>
       </CardHeader>
       <CardContent>
