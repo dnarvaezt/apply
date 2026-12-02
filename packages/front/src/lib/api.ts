@@ -7,6 +7,7 @@ import { gmailApi } from "./api/gmail.ts";
 import { json, request } from "./api/http.ts";
 import { metricsApi } from "./api/metrics.ts";
 import { processApi } from "./api/process.ts";
+import { quizApi } from "./api/quiz.ts";
 import { vacanciesApi } from "./api/vacancies.ts";
 
 export type { GenerateHandlers } from "./api/cvs.ts";
@@ -43,6 +44,7 @@ export const api = {
   emailDrafts: emailDraftsApi,
   metrics: metricsApi,
   gmail: gmailApi,
+  quiz: quizApi,
 };
 
 /** Descarga un archivo desde una URL o un Blob. */

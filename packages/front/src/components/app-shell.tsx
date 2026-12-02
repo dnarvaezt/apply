@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, Briefcase, Mail, UserRound } from "lucide-react";
+import { BarChart3, Briefcase, CircleHelp, Mail, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -27,6 +27,7 @@ import { isGmailEnabled } from "@/features/gmail/gmail-enabled";
 const SECTIONS = [
   { href: "/profile", label: "Mi perfil", icon: UserRound },
   { href: "/vacancies", label: "Vacantes", icon: Briefcase },
+  { href: "/quiz", label: "Cuestionarios", icon: CircleHelp },
   { href: "/metrics", label: "Métricas", icon: BarChart3 },
   { href: "/gmail", label: "Gmail", icon: Mail },
 ] as const;

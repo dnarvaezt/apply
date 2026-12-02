@@ -41,6 +41,9 @@ import { closeBrowser, markdownToPdf } from "./pdf.ts";
 import { createProcessRepository } from "./process/repository.ts";
 import { processRoutes } from "./process/routes.ts";
 import { profileRoutes } from "./profile/routes.ts";
+import { attachQuizWebSocket, quizRoutes } from "./quiz/routes.ts";
+import { QuizSession } from "./quiz/session.ts";
+import { QuizWsHub } from "./quiz/ws-hub.ts";
 import { EMBED_MODEL, embed } from "./rag/embed.ts";
 import { buildIndex, getIndexStatus, retrieveForVacancy } from "./rag/index.ts";
 import { DATA_DIR, ensureDataDirs, PROFILE_DIR } from "./storage.ts";
@@ -159,15 +162,31 @@ syncTimer.unref();
 void syncReplies();
 
 const port = Number(process.env.PORT ?? 3001);
-serve({ fetch: app.fetch, port }, () => {
+
+let quizSession: QuizSession;
+const quizHub = new QuizWsHub({
+  onConnect: (socket) => quizHub.send(socket, { type: "state", ...quizSession.getState() }),
+  onMessage: (msg) => {
+    if (msg.type === "start") void quizSession.start(msg.url);
+    else if (msg.type === "stop") void quizSession.stop();
+    else if (msg.type === "retry") void quizSession.retry();
+  },
+});
+quizSession = new QuizSession({ emit: (msg) => quizHub.broadcast(msg) });
+app.route("/", quizRoutes({ session: quizSession, port }));
+
+const server = serve({ fetch: app.fetch, port }, () => {
   console.log(
     `API local en http://localhost:${port}/api  ·  modelo: ${readClaudeConfig(process.env).model}`,
   );
 });
+attachQuizWebSocket(server, quizHub);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, async () => {
     clearInterval(syncTimer);
+    quizHub.closeAll();
+    await quizSession.close();
     gmail?.close();
     await closeBrowser();
     await closeDb();
