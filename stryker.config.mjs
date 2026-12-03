@@ -41,6 +41,7 @@ export default {
         "packages/front/src/features/applications/pipeline.ts",
         "packages/back/ids.ts",
         "packages/back/companies/normalize.ts",
+        "packages/back/companies/fields.ts",
         "packages/back/applications/status.ts",
         "packages/back/applications/classified.ts",
         "packages/back/import/legacy.ts",

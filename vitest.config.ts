@@ -72,6 +72,7 @@ export default defineConfig({
         "packages/back/paths.ts",
         "packages/back/ids.ts",
         "packages/back/companies/normalize.ts",
+        "packages/back/companies/fields.ts",
         "packages/back/vacancies/manual-fields.ts",
         "packages/back/vacancies/platform.ts",
         "packages/back/vacancies/posted-at.ts",
