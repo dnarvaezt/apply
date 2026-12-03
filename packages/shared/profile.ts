@@ -1,4 +1,4 @@
-/** Perfil de candidato; aísla vacantes, CVs, contactos y fragmentos del RAG (#98). */
+/** Perfil de candidato; aísla vacantes, CVs, contactos, empresas y fragmentos del RAG (#98, #107). */
 export interface Profile {
   id: string;
   name: string;
@@ -7,6 +7,19 @@ export interface Profile {
   updatedAt: string;
 }
 
+export interface ProfileSummary extends Profile {
+  vacanciesCount: number;
+  cvsCount: number;
+  contactsCount: number;
+  companiesCount: number;
+  profileFilesCount: number;
+}
+
 export interface CreateProfileRequest {
   name: string;
+}
+
+export interface UpdateProfileRequest {
+  name?: string;
+  isDefault?: boolean;
 }

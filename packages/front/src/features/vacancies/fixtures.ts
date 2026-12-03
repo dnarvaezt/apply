@@ -7,9 +7,12 @@ export function vacancy(overrides: Partial<Vacancy> = {}): Vacancy {
     sourceUrl: null,
     rawText: "Texto de la vacante",
     title: "Ingeniera Backend",
+    companyId: "1",
     company: "ACME",
     location: "Remoto",
     seniority: "Senior",
+    salary: null,
+    modality: null,
     language: "es",
     summary: "Construir APIs.",
     mustHave: ["TypeScript"],
@@ -24,6 +27,7 @@ export function vacancy(overrides: Partial<Vacancy> = {}): Vacancy {
     postedAtPrecision: "unknown",
     status: "to_apply",
     discardReason: null,
+    archivedAt: null,
     ...overrides,
   };
 }

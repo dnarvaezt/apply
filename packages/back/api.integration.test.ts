@@ -1,7 +1,7 @@
 import { mkdir, readdir } from "node:fs/promises";
 import path from "node:path";
 import type { CvDoc, CvMatchReport, CvMeta, MatchReport, Vacancy } from "@apply/shared";
-import { DISCARD_REASONS, VACANCY_STATUSES } from "@apply/shared";
+import { DISCARD_REASONS, VACANCY_MODALITIES, VACANCY_STATUSES } from "@apply/shared";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,9 +26,12 @@ const vacancySchema: z.ZodType<Vacancy> = z.strictObject({
   sourceUrl: z.string().nullable(),
   rawText: z.string(),
   title: z.string(),
+  companyId: z.string().nullable(),
   company: z.string(),
   location: z.string().nullable(),
   seniority: z.string().nullable(),
+  salary: z.string().nullable(),
+  modality: z.enum(VACANCY_MODALITIES).nullable(),
   language: z.enum(["es", "en"]),
   summary: z.string(),
   mustHave: z.array(z.string()),
@@ -43,6 +46,7 @@ const vacancySchema: z.ZodType<Vacancy> = z.strictObject({
   postedAtPrecision: z.enum(["exact", "relative", "unknown"]),
   status: z.enum(VACANCY_STATUSES),
   discardReason: z.enum(DISCARD_REASONS).nullable(),
+  archivedAt: z.iso.datetime().nullable(),
 });
 const cvMetaShape = {
   id: z.string(),

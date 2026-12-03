@@ -41,7 +41,15 @@ describe("repositorio de vacantes (AC-001)", () => {
     expect(new Date(created.createdAt).toISOString()).toBe(created.createdAt);
     const { id: _id, createdAt: _createdAt, ...rest } = created;
     // #80: una vacante nueva empieza en "Por postular".
-    expect(rest).toEqual({ ...input, status: "to_apply", discardReason: null });
+    expect(rest).toEqual({
+      ...input,
+      companyId: "1",
+      salary: null,
+      modality: null,
+      archivedAt: null,
+      status: "to_apply",
+      discardReason: null,
+    });
     expect(await repo.get(created.id, profileId)).toEqual(created);
   });
 
@@ -101,7 +109,15 @@ describe("poster, fecha y plataforma (REQ-001..007)", () => {
     const created = await repo.create(input, profileId);
     const { id: _id, createdAt: _createdAt, ...rest } = created;
     // #80: una vacante nueva empieza en "Por postular".
-    expect(rest).toEqual({ ...input, status: "to_apply", discardReason: null });
+    expect(rest).toEqual({
+      ...input,
+      companyId: "1",
+      salary: null,
+      modality: null,
+      archivedAt: null,
+      status: "to_apply",
+      discardReason: null,
+    });
     const [platform] = await iso.db.execute(
       sql`SELECT p.slug FROM vacancies v JOIN platforms p ON p.id = v.platform_id`,
     );
@@ -219,6 +235,19 @@ describe("empresas normalizadas (AC-002 / REQ-003)", () => {
       ),
     );
     expect(await iso.db.select().from(companies)).toHaveLength(1);
+  });
+
+  it("crear vacante sin empresa deja companyId en null sin insertar empresa fantasma (#107 AC-007)", async () => {
+    const created = await repo.create(
+      newVacancy({ company: "   ", salary: "USD 4500", modality: "hybrid" }),
+      profileId,
+    );
+    expect(created.companyId).toBeNull();
+    expect(created.company).toBe("");
+    expect(created.salary).toBe("USD 4500");
+    expect(created.modality).toBe("hybrid");
+    expect(created.archivedAt).toBeNull();
+    expect(await iso.db.select().from(companies)).toEqual([]);
   });
 });
 
