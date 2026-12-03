@@ -250,18 +250,47 @@ describe("api.profiles y propagación X-Profile-Id (AC-002)", () => {
     updatedAt: "2026-12-01T00:00:00.000Z",
   };
 
-  it("lista y crea perfiles en /api/profiles", async () => {
+  it("lista, resume, crea, actualiza y elimina perfiles en /api/profiles", async () => {
+    const summary = {
+      ...PROFILE,
+      vacanciesCount: 2,
+      cvsCount: 1,
+      contactsCount: 3,
+      companiesCount: 1,
+      profileFilesCount: 4,
+    };
+    const deleteRes = { deletedId: "2", fallbackProfileId: "1", promotedDefaultId: null };
     const fetchMock = stubFetch(() => jsonResponse([PROFILE]));
     expect(await api.profiles.list()).toEqual([PROFILE]);
+
+    fetchMock.mockResolvedValueOnce(jsonResponse([summary]));
+    expect(await api.profiles.summaries()).toEqual([summary]);
 
     fetchMock.mockResolvedValueOnce(jsonResponse(PROFILE, 201));
     expect(await api.profiles.create({ name: "Backend" })).toEqual(PROFILE);
 
-    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
-    expect(calls[0][0]).toBe("/api/profiles");
-    expect(calls[1][0]).toBe("/api/profiles");
-    expect(calls[1][1].method).toBe("POST");
-    expect(calls[1][1].body).toBe(JSON.stringify({ name: "Backend" }));
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ ...PROFILE, name: "Platform", isDefault: true }),
+    );
+    expect(await api.profiles.update("2/a", { name: "Platform", isDefault: true })).toEqual({
+      ...PROFILE,
+      name: "Platform",
+      isDefault: true,
+    });
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(deleteRes));
+    expect(await api.profiles.remove("2/a")).toEqual(deleteRes);
+
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit | undefined][];
+    expect(calls.map(([u, i]) => `${i?.method ?? "GET"} ${u}`)).toEqual([
+      "GET /api/profiles",
+      "GET /api/profiles/summaries",
+      "POST /api/profiles",
+      "PATCH /api/profiles/2%2Fa",
+      "DELETE /api/profiles/2%2Fa",
+    ]);
+    expect(calls[2]?.[1]?.body).toBe(JSON.stringify({ name: "Backend" }));
+    expect(calls[3]?.[1]?.body).toBe(JSON.stringify({ name: "Platform", isDefault: true }));
   });
 
   it("expone el estado del perfil activo y genera X-Profile-Id solo cuando está definido", () => {

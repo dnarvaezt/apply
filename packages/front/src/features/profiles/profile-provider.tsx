@@ -1,6 +1,6 @@
 "use client";
 
-import type { Profile } from "@apply/shared";
+import type { DeleteProfileResponse, Profile, UpdateProfileRequest } from "@apply/shared";
 import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
@@ -9,6 +9,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { LoadFailure, LoadingBlock } from "@/components/load-state";
@@ -27,6 +28,8 @@ export interface ProfileContextValue {
   activeProfileId: string;
   selectProfile: (profileId: string) => void;
   createProfile: (name: string) => Promise<Profile>;
+  updateProfile: (id: string, input: UpdateProfileRequest) => Promise<Profile>;
+  deleteProfile: (id: string) => Promise<DeleteProfileResponse>;
 }
 
 const ProfileContext = createContext<ProfileContextValue | null>(null);
@@ -36,12 +39,22 @@ type LoadState =
   | { status: "error"; message: string }
   | { status: "ready"; profiles: Profile[]; activeId: string };
 
+function sortProfiles(list: Profile[]): Profile[] {
+  return [...list].sort((a, b) => {
+    if (a.isDefault !== b.isDefault) return a.isDefault ? -1 : 1;
+    const createdDiff = a.createdAt.localeCompare(b.createdAt);
+    if (createdDiff !== 0) return createdDiff;
+    return Number(a.id) - Number(b.id);
+  });
+}
+
 /**
  * Inicializa y valida el perfil activo en `useEffect` contra `GET /api/profiles`, sincroniza la
  * cookie `apply_profile_id` y `X-Profile-Id` antes de montar `{children}`.
  */
 export function ProfileProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<LoadState>({ status: "loading" });
+  const activeIdRef = useRef<string | null>(null);
   const pathname = usePathname();
   const router = useRouter();
 
@@ -60,6 +73,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
         writeProfileCookie(resolved.id);
       }
       setActiveProfileId(resolved.id);
+      activeIdRef.current = resolved.id;
       setState({ status: "ready", profiles, activeId: resolved.id });
     } catch (error: unknown) {
       if (isCancelled()) return;
@@ -90,6 +104,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       if (!state.profiles.some((p) => p.id === profileId)) return;
       writeProfileCookie(profileId);
       setActiveProfileId(profileId);
+      activeIdRef.current = profileId;
       setState((prev) => (prev.status === "ready" ? { ...prev, activeId: profileId } : prev));
       redirectAfterSwitch();
     },
@@ -101,6 +116,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       const created = await api.profiles.create({ name });
       writeProfileCookie(created.id);
       setActiveProfileId(created.id);
+      activeIdRef.current = created.id;
       setState((prev) => {
         if (prev.status !== "ready") {
           return { status: "ready", profiles: [created], activeId: created.id };
@@ -117,6 +133,62 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     [redirectAfterSwitch],
   );
 
+  const updateProfile = useCallback(
+    async (id: string, input: UpdateProfileRequest): Promise<Profile> => {
+      const updated = await api.profiles.update(id, input);
+      setState((prev) => {
+        if (prev.status !== "ready") return prev;
+        const nextProfiles = prev.profiles.map((profile) => {
+          if (profile.id === updated.id) return updated;
+          return updated.isDefault ? { ...profile, isDefault: false } : profile;
+        });
+        return {
+          ...prev,
+          profiles: sortProfiles(nextProfiles),
+        };
+      });
+      return updated;
+    },
+    [],
+  );
+
+  const deleteProfile = useCallback(
+    async (id: string): Promise<DeleteProfileResponse> => {
+      const result = await api.profiles.remove(id);
+      const deletingActive = activeIdRef.current === result.deletedId;
+
+      if (deletingActive) {
+        writeProfileCookie(result.fallbackProfileId);
+        setActiveProfileId(result.fallbackProfileId);
+        activeIdRef.current = result.fallbackProfileId;
+      }
+
+      setState((prev) => {
+        if (prev.status !== "ready") return prev;
+        const remaining = prev.profiles
+          .filter((profile) => profile.id !== result.deletedId)
+          .map((profile) => {
+            if (result.promotedDefaultId === null) return profile;
+            return { ...profile, isDefault: profile.id === result.promotedDefaultId };
+          });
+        const nextActiveId =
+          prev.activeId === result.deletedId ? result.fallbackProfileId : prev.activeId;
+        return {
+          status: "ready",
+          profiles: sortProfiles(remaining),
+          activeId: nextActiveId,
+        };
+      });
+
+      if (deletingActive) {
+        redirectAfterSwitch();
+      }
+
+      return result;
+    },
+    [redirectAfterSwitch],
+  );
+
   const value = useMemo<ProfileContextValue | null>(() => {
     if (state.status !== "ready") return null;
     const activeProfile = state.profiles.find((p) => p.id === state.activeId) ?? state.profiles[0];
@@ -126,8 +198,10 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       activeProfileId: activeProfile.id,
       selectProfile,
       createProfile,
+      updateProfile,
+      deleteProfile,
     };
-  }, [state, selectProfile, createProfile]);
+  }, [state, selectProfile, createProfile, updateProfile, deleteProfile]);
 
   if (state.status === "loading") {
     return (
@@ -154,7 +228,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }
 
-/** Accede al perfil activo y las acciones de cambio/creación dentro de `ProfileProvider`. */
+/** Accede al perfil activo y las acciones de gestión dentro de `ProfileProvider`. */
 export function useProfile(): ProfileContextValue {
   const ctx = useContext(ProfileContext);
   if (!ctx) {

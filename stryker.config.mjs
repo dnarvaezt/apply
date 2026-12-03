@@ -52,6 +52,7 @@ export default {
         "packages/front/src/lib/api/applications.ts",
         "packages/front/src/lib/api/contacts.ts",
         "packages/front/src/lib/api/metrics.ts",
+        "packages/front/src/lib/api/profiles.ts",
         "packages/front/src/lib/api/email-drafts.ts",
         "packages/back/emails/draft.ts",
         "packages/back/emails/mime.ts",

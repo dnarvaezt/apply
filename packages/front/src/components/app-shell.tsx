@@ -82,6 +82,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { activeProfileId } = useProfile();
   const section = SECTIONS.find(({ href }) => isActive(pathname, href));
+  const title = pathname === "/profiles" ? "Perfiles" : (section?.label ?? "Apply");
 
   return (
     <TooltipProvider>
@@ -106,7 +107,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
             data-id="app-shell__topbar"
           >
             <SidebarTrigger />
-            <span className="truncate text-sm font-medium">{section?.label ?? "Apply"}</span>
+            <span className="truncate text-sm font-medium">{title}</span>
             <ProfileSwitcher />
           </header>
           <main

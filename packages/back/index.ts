@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import path from "node:path";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
@@ -49,9 +50,9 @@ import { attachQuizWebSocket, quizRoutes } from "./quiz/routes.ts";
 import { QuizSession } from "./quiz/session.ts";
 import { QuizWsHub } from "./quiz/ws-hub.ts";
 import { EMBED_MODEL, embed } from "./rag/embed.ts";
-import { buildIndex, getIndexStatus, retrieveForVacancy } from "./rag/index.ts";
+import { buildIndex, evictProfileIndex, getIndexStatus, retrieveForVacancy } from "./rag/index.ts";
 import { indexRoutes } from "./rag/routes.ts";
-import { DATA_DIR, ensureDataDirs, ensureProfileDir, PROFILE_DIR } from "./storage.ts";
+import { DATA_DIR, ensureDataDirs, ensureProfileDir, PROFILE_DIR, profileDir } from "./storage.ts";
 import { createImageStore } from "./vacancies/image-store.ts";
 import { createVacanciesRepository } from "./vacancies/repository.ts";
 import { vacancyRoutes } from "./vacancies/routes.ts";
@@ -70,8 +71,9 @@ const defaultProfile = await profilesRepo.getDefault();
 if (!defaultProfile) {
   throw new Error("No existe un perfil por defecto; corre `npm run db:migrate`");
 }
-const defaultProfileId = Number(defaultProfile.id);
-await ensureProfileDir(defaultProfileId, { legacyDir: PROFILE_DIR });
+await ensureProfileDir(Number(defaultProfile.id), { legacyDir: PROFILE_DIR });
+
+const imageStore = createImageStore(path.join(DATA_DIR, "vacancy-images"));
 
 const vacanciesRepo = createVacanciesRepository(db);
 const cvsRepo = createCvsRepository(db);
@@ -117,7 +119,15 @@ app.route(
     binaryExists: (bin) => claudeBinaryExists(bin, process.env.PATH ?? ""),
   }),
 );
-app.route("/", profilesRoutes({ repo: profilesRepo }));
+app.route(
+  "/",
+  profilesRoutes({
+    repo: profilesRepo,
+    removeProfileDir: (id) => rm(profileDir(id), { recursive: true, force: true }),
+    removeVacancyImage: (vacancyId) => imageStore.remove(vacancyId),
+    evictIndex: evictProfileIndex,
+  }),
+);
 app.route("/", channelRoutes({ repo: applicationsRepo }));
 app.route("/", gmailRoutes({ gmail }));
 app.route("/", gmailSyncRoutes({ sync: replySync }));
@@ -130,11 +140,7 @@ mountProfileMiddleware(app, profilesRepo);
 app.route(
   "/",
   profileRoutes({
-    resolveDir: (profileId) =>
-      ensureProfileDir(
-        profileId,
-        profileId === defaultProfileId ? { legacyDir: PROFILE_DIR } : undefined,
-      ),
+    resolveDir: (profileId) => ensureProfileDir(profileId),
   }),
 );
 app.route("/", indexRoutes({ getStatus: getIndexStatus, rebuild: buildIndex }));
@@ -145,7 +151,7 @@ app.route(
   "/",
   vacancyRoutes({
     repo: vacanciesRepo,
-    imageStore: createImageStore(path.join(DATA_DIR, "vacancy-images")),
+    imageStore,
     fetchText: fetchVacancyText,
     extract: extractVacancy,
     extractFromImage: extractVacancyFromImage,

@@ -1,4 +1,4 @@
-import type { TrackingMetrics, Vacancy } from "@apply/shared";
+import type { Profile, TrackingMetrics, Vacancy } from "@apply/shared";
 import { expect, type Page, test } from "@playwright/test";
 
 const API = `http://localhost:${process.env.E2E_API_PORT ?? 3101}/api`;
@@ -147,4 +147,85 @@ test("AC-005 (#101): crear segundo perfil, aislar Mi perfil/Vacantes/Métricas, 
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(switcher).toBeVisible();
   expect(await hasHorizontalOverflow()).toBe(false);
+});
+
+test("AC-008 & AC-009 (#108): administrar perfiles en /profiles (resúmenes, renombrar, predeterminado y eliminar perfil activo)", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/vacancies$/);
+
+  const topbar = page.locator('[data-id="app-shell__topbar"]');
+  const switcher = topbar.locator('[data-id="profile-switcher"]');
+  const select = switcher.locator('[data-id="profile-switcher__select"]');
+
+  // Crear un perfil temporal exclusivo para esta prueba con una vacante
+  const createRes = await request.post(`${API}/profiles`, {
+    data: { name: "Perfil Gestión E2E" },
+  });
+  expect(createRes.status()).toBe(201);
+  const created = (await createRes.json()) as Profile;
+
+  const vacRes = await request.post(`${API}/vacancies`, {
+    headers: { "X-Profile-Id": created.id },
+    data: { text: VACANCY_TEXT },
+  });
+  expect(vacRes.ok()).toBe(true);
+
+  // Recargar para ver el perfil nuevo, seleccionarlo como activo y navegar a /profiles desde el switcher
+  await page.reload();
+  await select.selectOption(created.id);
+  await switcher.locator('[data-id="profile-switcher__manage"]').click();
+  await expect(page).toHaveURL(/\/profiles$/);
+
+  const targetCard = page
+    .locator('[data-id="profiles-page__card"]')
+    .filter({ hasText: "Perfil Gestión E2E" });
+  await expect(targetCard).toBeVisible();
+  await expect(targetCard.locator('[data-id="profiles-page__stat-vacancies"]')).toContainText("1");
+  await expect(targetCard.locator('[data-id="profiles-page__active-badge"]')).toBeVisible();
+
+  // Renombrar el perfil desde el diálogo (validando nombre vacío primero)
+  await targetCard.locator('[data-id="profiles-page__rename"]').click();
+  const renameDialog = page.locator('[data-id="rename-profile-dialog"]');
+  await expect(renameDialog).toBeVisible();
+  await renameDialog.getByLabel("Nombre del perfil").fill("   ");
+  await renameDialog.getByRole("button", { name: "Guardar" }).click();
+  await expect(renameDialog.locator('[data-id="rename-profile-dialog__error"]')).toBeVisible();
+
+  await renameDialog.getByLabel("Nombre del perfil").fill("Perfil Renombrado E2E");
+  await renameDialog.getByRole("button", { name: "Guardar" }).click();
+  await expect(renameDialog).toBeHidden();
+
+  const renamedCard = page
+    .locator('[data-id="profiles-page__card"]')
+    .filter({ hasText: "Perfil Renombrado E2E" });
+  await expect(renamedCard).toBeVisible();
+
+  // Promover a predeterminado
+  await renamedCard.locator('[data-id="profiles-page__promote"]').click();
+  await expect(renamedCard.locator('[data-id="profiles-page__default-badge"]')).toBeVisible();
+
+  // Eliminar el perfil activo (y predeterminado) mediante ConfirmDialog
+  await renamedCard.locator('[data-id="profiles-page__delete"]').click();
+  const confirmDialog = page.locator('[data-id="confirm-dialog"]');
+  await expect(confirmDialog).toBeVisible();
+  await expect(confirmDialog).toContainText("Perfil Renombrado E2E");
+  await confirmDialog.getByRole("button", { name: "Eliminar perfil" }).click();
+  await expect(confirmDialog).toBeHidden();
+
+  // El perfil borrado desaparece y el fallback queda activo en cookie y selector, sin localStorage ni ?profileId=
+  await expect(renamedCard).toHaveCount(0);
+  const activeAfterDelete = await select.inputValue();
+  expect(activeAfterDelete).not.toBe(created.id);
+  const cookies = await page.context().cookies();
+  expect(cookies.find((c) => c.name === "apply_profile_id")?.value).toBe(activeAfterDelete);
+  expect(await page.evaluate(() => window.localStorage.length)).toBe(0);
+  expect(page.url()).not.toContain("profileId=");
+
+  // Confirmar que el API ya no lista el perfil borrado y que sigue existiendo exactamente 1 predeterminado
+  const remainingProfiles = (await (await request.get(`${API}/profiles`)).json()) as Profile[];
+  expect(remainingProfiles.some((p) => p.id === created.id)).toBe(false);
+  expect(remainingProfiles.filter((p) => p.isDefault)).toHaveLength(1);
 });

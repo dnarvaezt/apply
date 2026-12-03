@@ -77,6 +77,36 @@ function FetchingChild() {
   return <div>Hijo {activeProfile.id}</div>;
 }
 
+function UpdaterProbe() {
+  const { profiles, updateProfile } = useProfile();
+  return (
+    <div>
+      <span data-id="names">
+        {profiles.map((p) => `${p.id}:${p.name}:${p.isDefault}`).join("|")}
+      </span>
+      <button
+        type="button"
+        onClick={() => void updateProfile("2", { name: "Platform", isDefault: true })}
+      >
+        Promover
+      </button>
+    </div>
+  );
+}
+
+function DeleterProbe() {
+  const { activeProfile, profiles, deleteProfile } = useProfile();
+  return (
+    <div>
+      <span>Activo: {activeProfile.name}</span>
+      <span>Total: {profiles.length}</span>
+      <button type="button" onClick={() => void deleteProfile("2")}>
+        Eliminar activo
+      </button>
+    </div>
+  );
+}
+
 describe("ProfileProvider (AC-001)", () => {
   it("espera a GET /api/profiles mostrando LoadingBlock antes de montar hijos y fija la cookie al default", async () => {
     let resolveProfiles!: (res: Response) => void;
@@ -172,5 +202,61 @@ describe("ProfileProvider (AC-001)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Reintentar/ }));
     await waitFor(() => expect(screen.getByText("Activo: Principal")).toBeTruthy());
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("updateProfile renombra y promueve a predeterminado actualizando la lista en memoria", async () => {
+    const updated: Profile = { ...PROFILES[1], name: "Platform", isDefault: true };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === "/api/profiles/2" && init?.method === "PATCH") {
+        return jsonReply(updated);
+      }
+      return jsonReply(PROFILES);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <ProfileProvider>
+        <UpdaterProbe />
+      </ProfileProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByText("1:Principal:true|2:Backend:false")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Promover" }));
+    await waitFor(() => expect(screen.getByText("2:Platform:true|1:Principal:false")).toBeTruthy());
+  });
+
+  it("deleteProfile del perfil activo actualiza cookie, X-Profile-Id, estado y redirige desde detalle", async () => {
+    currentPathname = "/vacancies/42";
+    // biome-ignore lint/suspicious/noDocumentCookie: fixture de cookie activa para validar AC-008
+    document.cookie = `${PROFILE_COOKIE_NAME}=2; path=/`;
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === "/api/profiles/2" && init?.method === "DELETE") {
+        return jsonReply({
+          deletedId: "2",
+          fallbackProfileId: "1",
+          promotedDefaultId: null,
+        });
+      }
+      return jsonReply(PROFILES);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <ProfileProvider>
+        <DeleterProbe />
+      </ProfileProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByText("Activo: Backend")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar activo" }));
+
+    await waitFor(() => expect(screen.getByText("Activo: Principal")).toBeTruthy());
+    expect(screen.getByText("Total: 1")).toBeTruthy();
+    expect(readProfileCookie()).toBe("1");
+    expect(getActiveProfileId()).toBe("1");
+    expect(replaceMock).toHaveBeenCalledWith("/vacancies");
+    expect(localStorage.length).toBe(0);
+    expect(window.location.search).toBe("");
   });
 });

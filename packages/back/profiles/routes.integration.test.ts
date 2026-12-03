@@ -1,12 +1,33 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { Channel, IndexStatus, Profile, ProfileFile, ProfileOrder } from "@apply/shared";
+import type {
+  Channel,
+  DeleteProfileResponse,
+  IndexStatus,
+  Profile,
+  ProfileFile,
+  ProfileOrder,
+  ProfileSummary,
+} from "@apply/shared";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { profiles } from "#db";
+import {
+  applicationEvents,
+  applications,
+  companies,
+  contacts,
+  cvs,
+  matchReports,
+  outboundEmails,
+  platforms,
+  profileChunks,
+  profiles,
+  vacancies,
+  vacancyContacts,
+} from "#db";
 import { channelRoutes } from "../applications/channel-routes.ts";
 import { createApplicationsRepository } from "../applications/repository.ts";
 import { applicationRoutes } from "../applications/routes.ts";
@@ -18,9 +39,10 @@ import { quizRoutes } from "../quiz/routes.ts";
 import { QuizSession } from "../quiz/session.ts";
 import { createRagIndex } from "../rag/index.ts";
 import { indexRoutes } from "../rag/routes.ts";
-import { ensureProfileDir, profileDir } from "../storage.ts";
+import { ensureProfileDir, listFiles, profileDir } from "../storage.ts";
 import { PROFILE_TEMPLATES } from "../templates.ts";
 import { createIsolatedDb, type IsolatedDb } from "../test/test-db.ts";
+import { createImageStore, type ImageStore } from "../vacancies/image-store.ts";
 import { mountProfileMiddleware, PROFILE_COOKIE, PROFILE_HEADER } from "./middleware.ts";
 import { createProfilesRepository } from "./repository.ts";
 import { profilesRoutes } from "./routes.ts";
@@ -33,12 +55,36 @@ const profileSchema: z.ZodType<Profile> = z.strictObject({
   updatedAt: z.iso.datetime(),
 });
 
+const profileSummarySchema: z.ZodType<ProfileSummary> = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  isDefault: z.boolean(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  vacanciesCount: z.number().int().nonnegative(),
+  cvsCount: z.number().int().nonnegative(),
+  contactsCount: z.number().int().nonnegative(),
+  companiesCount: z.number().int().nonnegative(),
+  profileFilesCount: z.number().int().nonnegative(),
+});
+
+const deleteProfileSchema: z.ZodType<DeleteProfileResponse> = z.strictObject({
+  deletedId: z.string(),
+  fallbackProfileId: z.string(),
+  promotedDefaultId: z.string().nullable(),
+});
+
 let iso: IsolatedDb;
+let platformId: number;
 let dataDir: string;
 let legacyDir: string;
 let defaultProfileId: number;
 let app: Hono;
 let quizSession: QuizSession;
+let imageStore: ImageStore;
+let evictedProfileIds: number[];
+let removeVacancyImageSpy: ReturnType<typeof vi.fn<(vacancyId: string) => Promise<void>>>;
+let removeProfileDirSpy: ReturnType<typeof vi.fn<(profileId: string) => Promise<void>>>;
 
 function fakeEmbed(texts: string[]): Promise<number[][]> {
   return Promise.resolve(
@@ -53,6 +99,9 @@ function fakeEmbed(texts: string[]): Promise<number[][]> {
 
 beforeAll(async () => {
   iso = await createIsolatedDb();
+  const [platform] = await iso.db.select({ id: platforms.id }).from(platforms).limit(1);
+  if (!platform) throw new Error("falta plataforma sembrada");
+  platformId = platform.id;
   quizSession = new QuizSession({ emit: () => {} });
 });
 
@@ -62,13 +111,45 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await iso.db.execute(sql`TRUNCATE profile_chunks RESTART IDENTITY`);
-  await iso.db.delete(profiles).where(eq(profiles.isDefault, false));
+  await iso.db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT set_config('apply.allow_profile_purge', 'on', true)`);
+    await tx.delete(outboundEmails);
+    await tx.delete(matchReports);
+    await tx.delete(applicationEvents);
+    await tx.delete(applications);
+    await tx.delete(vacancyContacts);
+    await tx.delete(cvs);
+    await tx.delete(vacancies);
+    await tx.delete(contacts);
+    await tx.delete(companies);
+    await tx.delete(profileChunks);
+  });
+  const rows = await iso.db.select().from(profiles);
+  const keep = rows.find((r) => r.isDefault) ?? rows[0];
+  if (!keep) throw new Error("falta perfil default");
+  for (const row of rows) {
+    if (row.id !== keep.id) {
+      await iso.db.delete(profiles).where(eq(profiles.id, row.id));
+    }
+  }
+  await iso.db
+    .update(profiles)
+    .set({ name: "Mi perfil", isDefault: true })
+    .where(eq(profiles.id, keep.id));
 
   dataDir = await mkdtemp(path.join(tmpdir(), "apply-profiles-api-"));
   legacyDir = path.join(dataDir, "profile");
   await mkdir(legacyDir, { recursive: true });
   await writeFile(path.join(legacyDir, "00-personalizado.md"), "# Default\n\nArchivo propio.\n");
+
+  imageStore = createImageStore(path.join(dataDir, "vacancy-images"));
+  evictedProfileIds = [];
+  removeVacancyImageSpy = vi.fn(async (vacancyId: string) => {
+    await imageStore.remove(vacancyId);
+  });
+  removeProfileDirSpy = vi.fn(async (profileId: string) => {
+    await rm(profileDir(profileId, dataDir), { recursive: true, force: true });
+  });
 
   const profilesRepo = createProfilesRepository(iso.db);
   const applicationsRepo = createApplicationsRepository(iso.db);
@@ -78,11 +159,8 @@ beforeEach(async () => {
 
   await ensureProfileDir(defaultProfileId, { dataDir, legacyDir });
 
-  const resolveDir = (profileId: number) =>
-    ensureProfileDir(
-      profileId,
-      profileId === defaultProfileId ? { dataDir, legacyDir } : { dataDir },
-    );
+  // Resolución dinámica sin capturar defaultProfileId ni legacyDir en runtime (AC-007)
+  const resolveDir = (profileId: number) => ensureProfileDir(profileId, { dataDir });
 
   const ragFor = async (profileId: number) =>
     createRagIndex({
@@ -106,6 +184,13 @@ beforeEach(async () => {
     profilesRoutes({
       repo: profilesRepo,
       initDir: (profileId) => ensureProfileDir(profileId, { dataDir }),
+      countProfileFiles: async (profileId) =>
+        (await listFiles(profileDir(profileId, dataDir), ".md")).length,
+      removeProfileDir: removeProfileDirSpy,
+      removeVacancyImage: removeVacancyImageSpy,
+      evictIndex: (profileId) => {
+        evictedProfileIds.push(profileId);
+      },
     }),
   );
   app.route("/", channelRoutes({ repo: applicationsRepo }));
@@ -180,11 +265,194 @@ describe("AC-001: API de perfiles GET/POST /api/profiles", () => {
     },
   );
 
-  it("no expone PATCH ni DELETE sobre /api/profiles/:id", async () => {
-    const patch = await jsonRequest("PATCH", `/profiles/${defaultProfileId}`, { name: "Otro" });
-    const del = await app.request(`/api/profiles/${defaultProfileId}`, { method: "DELETE" });
-    expect([404, 405]).toContain(patch.status);
-    expect([404, 405]).toContain(del.status);
+  it("GET /api/profiles/summaries retorna conteos reales sin alterar GET /api/profiles (AC-001)", async () => {
+    const created = profileSchema.parse(
+      await (await jsonRequest("POST", "/profiles", { name: "Frontend" })).json(),
+    );
+    const createdId = Number(created.id);
+
+    const [company] = await iso.db
+      .insert(companies)
+      .values({ profileId: createdId, name: "Acme", normalizedName: "acme" })
+      .returning();
+    const [vacancy] = await iso.db
+      .insert(vacancies)
+      .values({
+        profileId: createdId,
+        platformId,
+        source: "manual",
+        companyId: company.id,
+        title: "Frontend Dev",
+      })
+      .returning();
+    await iso.db.insert(cvs).values({
+      profileId: createdId,
+      vacancyId: vacancy.id,
+      title: "CV FE",
+      content: "# CV",
+      language: "es",
+    });
+    await iso.db.insert(contacts).values({
+      profileId: createdId,
+      companyId: company.id,
+      name: "Ana",
+    });
+
+    const listRes = await app.request("/api/profiles");
+    expect(listRes.status).toBe(200);
+    expect(z.array(profileSchema).parse(await listRes.json())).toHaveLength(2);
+
+    const summariesRes = await app.request("/api/profiles/summaries");
+    expect(summariesRes.status).toBe(200);
+    const summaries = z.array(profileSummarySchema).parse(await summariesRes.json());
+    expect(summaries).toHaveLength(2);
+    expect(summaries[0]).toMatchObject({
+      id: String(defaultProfileId),
+      vacanciesCount: 0,
+      cvsCount: 0,
+      contactsCount: 0,
+      companiesCount: 0,
+      profileFilesCount: 1,
+    });
+    expect(summaries[1]).toMatchObject({
+      id: created.id,
+      vacanciesCount: 1,
+      cvsCount: 1,
+      contactsCount: 1,
+      companiesCount: 1,
+      profileFilesCount: Object.keys(PROFILE_TEMPLATES).length,
+    });
+  });
+
+  it("PATCH /api/profiles/:id renombra, promueve isDefault y rechaza entradas inválidas (AC-002)", async () => {
+    const created = profileSchema.parse(
+      await (await jsonRequest("POST", "/profiles", { name: "Backend" })).json(),
+    );
+
+    // Inválidos -> 400
+    for (const invalid of [{}, { name: "" }, { name: "   " }, { isDefault: false }]) {
+      const res = await jsonRequest("PATCH", `/profiles/${created.id}`, invalid);
+      expect(res.status, JSON.stringify(invalid)).toBe(400);
+    }
+
+    // Inexistente -> 404
+    expect((await jsonRequest("PATCH", "/profiles/99999", { name: "X" })).status).toBe(404);
+
+    // Renombrar y promover a predeterminado
+    const patchRes = await jsonRequest("PATCH", `/profiles/${created.id}`, {
+      name: "  Platform Lead  ",
+      isDefault: true,
+    });
+    expect(patchRes.status).toBe(200);
+    const updated = profileSchema.parse(await patchRes.json());
+    expect(updated).toMatchObject({ id: created.id, name: "Platform Lead", isDefault: true });
+
+    const list = z.array(profileSchema).parse(await (await app.request("/api/profiles")).json());
+    expect(list.filter((p) => p.isDefault).map((p) => p.id)).toEqual([created.id]);
+    expect(list[0]?.id).toBe(created.id);
+  });
+
+  it("DELETE /api/profiles/:id responde 409 en último perfil, 404 si no existe y 200 con limpieza post-commit (AC-003 / AC-006)", async () => {
+    // Último perfil -> 409 sin limpiar nada
+    const lastRes = await app.request(`/api/profiles/${defaultProfileId}`, { method: "DELETE" });
+    expect(lastRes.status).toBe(409);
+    expect(removeProfileDirSpy).not.toHaveBeenCalled();
+    expect(removeVacancyImageSpy).not.toHaveBeenCalled();
+    expect(evictedProfileIds).toEqual([]);
+
+    // Inexistente -> 404 sin limpiar nada
+    const missingRes = await app.request("/api/profiles/99999", { method: "DELETE" });
+    expect(missingRes.status).toBe(404);
+    expect(removeProfileDirSpy).not.toHaveBeenCalled();
+    expect(evictedProfileIds).toEqual([]);
+
+    // Crear segundo perfil y sembrar vacantes con imagen en ambos perfiles
+    const second = profileSchema.parse(
+      await (await jsonRequest("POST", "/profiles", { name: "Secundario" })).json(),
+    );
+    const [defVacancy] = await iso.db
+      .insert(vacancies)
+      .values({
+        profileId: defaultProfileId,
+        platformId,
+        source: "manual",
+        title: "Vacante Default",
+      })
+      .returning();
+    const [secVacancy] = await iso.db
+      .insert(vacancies)
+      .values({
+        profileId: Number(second.id),
+        platformId,
+        source: "manual",
+        title: "Vacante Secundaria",
+      })
+      .returning();
+
+    const tinyPng = Buffer.from("iVBORw0KGgo=", "base64").toString("base64");
+    await imageStore.save(String(defVacancy.id), { mediaType: "image/png", data: tinyPng });
+    await imageStore.save(String(secVacancy.id), { mediaType: "image/png", data: tinyPng });
+
+    // Eliminar el perfil predeterminado -> promueve second y limpia solo los recursos del eliminado
+    const delRes = await app.request(`/api/profiles/${defaultProfileId}`, { method: "DELETE" });
+    expect(delRes.status).toBe(200);
+    const body = deleteProfileSchema.parse(await delRes.json());
+    expect(body).toEqual({
+      deletedId: String(defaultProfileId),
+      fallbackProfileId: second.id,
+      promotedDefaultId: second.id,
+    });
+
+    // Post-commit cleanup aplicado únicamente al perfil borrado
+    expect(evictedProfileIds).toEqual([defaultProfileId]);
+    expect(removeProfileDirSpy).toHaveBeenCalledWith(String(defaultProfileId));
+    expect(removeVacancyImageSpy).toHaveBeenCalledWith(String(defVacancy.id));
+    expect(removeVacancyImageSpy).not.toHaveBeenCalledWith(String(secVacancy.id));
+
+    await expect(stat(profileDir(defaultProfileId, dataDir))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+    expect(await imageStore.read(String(defVacancy.id))).toBeNull();
+    // Los recursos del perfil sobreviviente permanecen intactos
+    expect(await imageStore.read(String(secVacancy.id))).not.toBeNull();
+    expect((await readdir(profileDir(second.id, dataDir))).length).toBeGreaterThan(0);
+
+    // AC-007: tras eliminar el default inicial, resolveDir sigue sirviendo el nuevo perfil default
+    const filesRes = await app.request("/api/profile");
+    expect(filesRes.status).toBe(200);
+    const files = (await filesRes.json()) as ProfileFile[];
+    expect(files.map((f) => f.name)).not.toContain("00-personalizado.md");
+    expect(files.map((f) => f.name).sort()).toEqual(Object.keys(PROFILE_TEMPLATES).sort());
+  });
+
+  it("DELETE /api/profiles/:id no ejecuta limpieza post-commit si falla la transacción en BD (AC-006)", async () => {
+    const failingRepo = {
+      ...createProfilesRepository(iso.db),
+      remove: vi.fn(async () => {
+        throw new Error("fallo simulado de transacción");
+      }),
+    };
+    const removeDir = vi.fn(async () => {});
+    const removeImg = vi.fn(async () => {});
+    const evict = vi.fn();
+
+    const isolatedApp = new Hono().basePath("/api").route(
+      "/",
+      profilesRoutes({
+        repo: failingRepo,
+        removeProfileDir: removeDir,
+        removeVacancyImage: removeImg,
+        evictIndex: evict,
+      }),
+    );
+
+    const res = await isolatedApp.request(`/api/profiles/${defaultProfileId}`, {
+      method: "DELETE",
+    });
+    expect(res.status).toBe(500);
+    expect(removeDir).not.toHaveBeenCalled();
+    expect(removeImg).not.toHaveBeenCalled();
+    expect(evict).not.toHaveBeenCalled();
   });
 });
 

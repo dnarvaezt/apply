@@ -139,31 +139,48 @@ const indexByProfile = new Map<number, ReturnType<typeof createRagIndex>>();
 /**
  * Índice de la API aislado por perfil: base de `DATABASE_URL`, directorio
  * `data/profiles/<profileId>/` y el modelo de `EMBED_MODEL`.
+ *
+ * Cuando `profileId` viene informado se resuelve directamente sin consultar
+ * `resolveDefaultProfileId` ni copiar desde `legacyDir` (AC-007).
  */
 async function rag(profileId?: number) {
   if (profileId !== undefined) {
     const cached = indexByProfile.get(profileId);
     if (cached) return cached;
+
+    const db = getDb();
+    const dir = await ensureProfileDir(profileId);
+    const index = createRagIndex({
+      db,
+      profileId,
+      profileDir: dir,
+      model: EMBED_MODEL,
+      embed,
+    });
+    indexByProfile.set(profileId, index);
+    return index;
   }
+
   const db = getDb();
   const defaultId = await resolveDefaultProfileId(db);
-  const resolvedId = profileId ?? defaultId;
-  const cached = indexByProfile.get(resolvedId);
+  const cached = indexByProfile.get(defaultId);
   if (cached) return cached;
 
-  const dir = await ensureProfileDir(
-    resolvedId,
-    resolvedId === defaultId ? { legacyDir: PROFILE_DIR } : undefined,
-  );
+  const dir = await ensureProfileDir(defaultId, { legacyDir: PROFILE_DIR });
   const index = createRagIndex({
     db,
-    profileId: resolvedId,
+    profileId: defaultId,
     profileDir: dir,
     model: EMBED_MODEL,
     embed,
   });
-  indexByProfile.set(resolvedId, index);
+  indexByProfile.set(defaultId, index);
   return index;
+}
+
+/** Desaloja la instancia cacheada en memoria del índice RAG del perfil indicado. */
+export function evictProfileIndex(profileId: number): void {
+  indexByProfile.delete(profileId);
 }
 
 export const getIndexStatus = async (profileId?: number): Promise<IndexStatus> =>
