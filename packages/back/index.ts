@@ -1,6 +1,7 @@
 import path from "node:path";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
+import { channelRoutes } from "./applications/channel-routes.ts";
 import { createApplicationsRepository } from "./applications/repository.ts";
 import { applicationRoutes } from "./applications/routes.ts";
 import { claudeBinaryExists } from "./claude/binary.ts";
@@ -41,12 +42,16 @@ import { closeBrowser, markdownToPdf } from "./pdf.ts";
 import { createProcessRepository } from "./process/repository.ts";
 import { processRoutes } from "./process/routes.ts";
 import { profileRoutes } from "./profile/routes.ts";
+import { mountProfileMiddleware } from "./profiles/middleware.ts";
+import { createProfilesRepository } from "./profiles/repository.ts";
+import { profilesRoutes } from "./profiles/routes.ts";
 import { attachQuizWebSocket, quizRoutes } from "./quiz/routes.ts";
 import { QuizSession } from "./quiz/session.ts";
 import { QuizWsHub } from "./quiz/ws-hub.ts";
 import { EMBED_MODEL, embed } from "./rag/embed.ts";
 import { buildIndex, getIndexStatus, retrieveForVacancy } from "./rag/index.ts";
-import { DATA_DIR, ensureDataDirs, PROFILE_DIR } from "./storage.ts";
+import { indexRoutes } from "./rag/routes.ts";
+import { DATA_DIR, ensureDataDirs, ensureProfileDir, PROFILE_DIR } from "./storage.ts";
 import { createImageStore } from "./vacancies/image-store.ts";
 import { createVacanciesRepository } from "./vacancies/repository.ts";
 import { vacancyRoutes } from "./vacancies/routes.ts";
@@ -59,9 +64,51 @@ try {
 
 await ensureDataDirs();
 
+const db = getDb();
+const profilesRepo = createProfilesRepository(db);
+const defaultProfile = await profilesRepo.getDefault();
+if (!defaultProfile) {
+  throw new Error("No existe un perfil por defecto; corre `npm run db:migrate`");
+}
+const defaultProfileId = Number(defaultProfile.id);
+await ensureProfileDir(defaultProfileId, { legacyDir: PROFILE_DIR });
+
+const vacanciesRepo = createVacanciesRepository(db);
+const cvsRepo = createCvsRepository(db);
+const applicationsRepo = createApplicationsRepository(db);
+
+const gmailConfig = readGmailConfig();
+const gmail =
+  gmailConfig &&
+  createGmailConnection({ config: gmailConfig, store: createTokenStore(gmailConfig.tokenDir) });
+
+// Detección de respuestas (#22): al iniciar y cada N minutos; sin cuenta usable no llama a Gmail.
+const syncMinutes = readSyncMinutes();
+const replySync = createReplySync({
+  gmail,
+  repo: createSyncRepository(db),
+  applications: applicationsRepo,
+  intervalMinutes: syncMinutes,
+});
+
+const port = Number(process.env.PORT ?? 3001);
+
+let quizSession: QuizSession;
+const quizHub = new QuizWsHub({
+  onConnect: (socket) => quizHub.send(socket, { type: "state", ...quizSession.getState() }),
+  onMessage: (msg) => {
+    if (msg.type === "start") void quizSession.start(msg.url);
+    else if (msg.type === "stop") void quizSession.stop();
+    else if (msg.type === "retry") void quizSession.retry();
+  },
+});
+quizSession = new QuizSession({ emit: (msg) => quizHub.broadcast(msg) });
+
 const app = new Hono().basePath("/api");
 
 app.onError(apiErrorHandler);
+
+// ───────────── Rutas globales (sin middleware de perfil, REQ-002 / REQ-003) ─────────────
 
 app.route(
   "/",
@@ -70,18 +117,29 @@ app.route(
     binaryExists: (bin) => claudeBinaryExists(bin, process.env.PATH ?? ""),
   }),
 );
+app.route("/", profilesRoutes({ repo: profilesRepo }));
+app.route("/", channelRoutes({ repo: applicationsRepo }));
+app.route("/", gmailRoutes({ gmail }));
+app.route("/", gmailSyncRoutes({ sync: replySync }));
+app.route("/", quizRoutes({ session: quizSession, port }));
 
-// ───────────── Perfil (base de conocimiento del RAG) ─────────────
+// ───────────── Rutas con alcance de perfil (REQ-003 / REQ-004) ─────────────
 
-app.route("/", profileRoutes({ dir: PROFILE_DIR }));
+mountProfileMiddleware(app, profilesRepo);
 
-app.get("/index/status", async (c) => c.json(await getIndexStatus()));
-app.post("/index/rebuild", async (c) => c.json(await buildIndex()));
+app.route(
+  "/",
+  profileRoutes({
+    resolveDir: (profileId) =>
+      ensureProfileDir(
+        profileId,
+        profileId === defaultProfileId ? { legacyDir: PROFILE_DIR } : undefined,
+      ),
+  }),
+);
+app.route("/", indexRoutes({ getStatus: getIndexStatus, rebuild: buildIndex }));
 
 // ───────────── Vacantes, CVs y postulaciones (Postgres) ─────────────
-
-const vacanciesRepo = createVacanciesRepository(getDb());
-const cvsRepo = createCvsRepository(getDb());
 
 app.route(
   "/",
@@ -105,38 +163,30 @@ app.route(
     cleanMarkdown,
     renderPdf: markdownToPdf,
     matchReport: createCvMatcher({
-      repo: createMatchReportsRepository(getDb()),
+      repo: createMatchReportsRepository(db),
       embedModel: EMBED_MODEL,
       embed,
     }),
   }),
 );
-app.route("/", applicationRoutes({ repo: createApplicationsRepository(getDb()) }));
-app.route("/", contactRoutes({ repo: createContactsRepository(getDb()) }));
-app.route("/", metricRoutes({ repo: createMetricsRepository(getDb()) }));
-app.route("/", processRoutes({ repo: createProcessRepository(getDb()) }));
+app.route("/", applicationRoutes({ repo: applicationsRepo }));
+app.route("/", contactRoutes({ repo: createContactsRepository(db) }));
+app.route("/", metricRoutes({ repo: createMetricsRepository(db) }));
+app.route("/", processRoutes({ repo: createProcessRepository(db) }));
 app.route(
   "/",
   emailDraftRoutes({
-    repo: createEmailDraftsRepository(getDb()),
+    repo: createEmailDraftsRepository(db),
     getCv: (id) => cvsRepo.get(id),
     getVacancy: (id) => vacanciesRepo.get(id),
     draft: (input) => draftApplicationEmail(input),
   }),
 );
-
-// ───────────── Gmail (opcional: sin credenciales la app sigue funcionando) ─────────────
-
-const gmailConfig = readGmailConfig();
-const gmail =
-  gmailConfig &&
-  createGmailConnection({ config: gmailConfig, store: createTokenStore(gmailConfig.tokenDir) });
-app.route("/", gmailRoutes({ gmail }));
 app.route(
   "/",
   emailSendRoutes({
     sender: createEmailSender({
-      repo: createEmailDraftsRepository(getDb()),
+      repo: createEmailDraftsRepository(db),
       gmail,
       getCv: (id) => cvsRepo.get(id),
       renderPdf: markdownToPdf,
@@ -144,15 +194,6 @@ app.route(
   }),
 );
 
-// Detección de respuestas (#22): al iniciar y cada N minutos; sin cuenta usable no llama a Gmail.
-const syncMinutes = readSyncMinutes();
-const replySync = createReplySync({
-  gmail,
-  repo: createSyncRepository(getDb()),
-  applications: createApplicationsRepository(getDb()),
-  intervalMinutes: syncMinutes,
-});
-app.route("/", gmailSyncRoutes({ sync: replySync }));
 const syncReplies = () =>
   replySync.run().catch((e: unknown) => {
     console.error("Gmail: la detección de respuestas falló:", e instanceof Error ? e.message : e);
@@ -160,20 +201,6 @@ const syncReplies = () =>
 const syncTimer = setInterval(syncReplies, syncMinutes * 60_000);
 syncTimer.unref();
 void syncReplies();
-
-const port = Number(process.env.PORT ?? 3001);
-
-let quizSession: QuizSession;
-const quizHub = new QuizWsHub({
-  onConnect: (socket) => quizHub.send(socket, { type: "state", ...quizSession.getState() }),
-  onMessage: (msg) => {
-    if (msg.type === "start") void quizSession.start(msg.url);
-    else if (msg.type === "stop") void quizSession.stop();
-    else if (msg.type === "retry") void quizSession.retry();
-  },
-});
-quizSession = new QuizSession({ emit: (msg) => quizHub.broadcast(msg) });
-app.route("/", quizRoutes({ session: quizSession, port }));
 
 const server = serve({ fetch: app.fetch, port }, () => {
   console.log(

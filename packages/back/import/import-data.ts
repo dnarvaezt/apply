@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { createCvsRepository } from "../cvs/repository.ts";
 import type { Db } from "../db.ts";
+import { resolveDefaultProfileId } from "../profiles/repository.ts";
 import { createRagIndex, type RagDeps } from "../rag/index.ts";
 import { listFiles } from "../storage.ts";
 import { createVacanciesRepository } from "../vacancies/repository.ts";
@@ -60,8 +61,10 @@ export async function importLegacyData(deps: ImportDeps): Promise<ImportReport> 
     });
   });
 
+  const defaultProfileId = await resolveDefaultProfileId(deps.db);
   const profile = await createRagIndex({
     db: deps.db,
+    profileId: defaultProfileId,
     profileDir: path.join(deps.dataDir, "profile"),
     model: deps.model,
     embed: deps.embed,

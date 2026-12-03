@@ -69,8 +69,6 @@ export function applicationRoutes({ repo }: ApplicationRoutesDeps) {
         return c.json(await repo.list(vacancyId === undefined ? {} : { vacancyId }));
       })
 
-      .get("/channels", async (c) => c.json(await repo.channels()))
-
       .post("/applications", async (c) => {
         const body = await parseBody(c, createSchema);
         if (typeof body === "string") return c.json({ error: body }, 400);
