@@ -15,11 +15,19 @@ export interface ProfileSummary extends Profile {
   profileFilesCount: number;
 }
 
+export type ProfileWithSummary = ProfileSummary;
+
 export interface CreateProfileRequest {
   name: string;
 }
 
 export interface UpdateProfileRequest {
   name?: string;
-  isDefault?: boolean;
+  isDefault?: true;
+}
+
+export interface DeleteProfileResponse {
+  deletedId: string;
+  fallbackProfileId: string;
+  promotedDefaultId: string | null;
 }

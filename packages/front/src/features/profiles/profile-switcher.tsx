@@ -1,6 +1,7 @@
 "use client";
 
-import { Loader2, Plus } from "lucide-react";
+import { Loader2, Plus, Settings2 } from "lucide-react";
+import Link from "next/link";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -71,7 +72,7 @@ export function ProfileSwitcher() {
         id={selectId}
         value={activeProfileId}
         onChange={(event) => selectProfile(event.target.value)}
-        className="max-w-[150px] sm:max-w-[220px]"
+        className="max-w-[128px] sm:max-w-[220px]"
         data-id="profile-switcher__select"
       >
         {profiles.map((profile) => (
@@ -80,6 +81,18 @@ export function ProfileSwitcher() {
           </NativeSelectOption>
         ))}
       </NativeSelect>
+
+      <Button
+        variant="ghost"
+        size="icon"
+        nativeButton={false}
+        aria-label="Administrar perfiles"
+        title="Administrar perfiles"
+        data-id="profile-switcher__manage"
+        render={<Link href="/profiles" />}
+      >
+        <Settings2 aria-hidden="true" />
+      </Button>
 
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogTrigger

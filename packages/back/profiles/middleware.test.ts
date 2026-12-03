@@ -28,6 +28,15 @@ const SECOND_PROFILE: Profile = {
 function makeRepo(profiles: Profile[] = [DEFAULT_PROFILE, SECOND_PROFILE]): ProfilesRepository {
   return {
     list: vi.fn(async () => profiles),
+    listSummaries: vi.fn(async () =>
+      profiles.map((p) => ({
+        ...p,
+        vacanciesCount: 0,
+        cvsCount: 0,
+        contactsCount: 0,
+        companiesCount: 0,
+      })),
+    ),
     get: vi.fn(async (id: string) => profiles.find((p) => p.id === id) ?? null),
     getDefault: vi.fn(async () => profiles.find((p) => p.isDefault) ?? null),
     create: vi.fn(async ({ name }) => ({
@@ -37,6 +46,8 @@ function makeRepo(profiles: Profile[] = [DEFAULT_PROFILE, SECOND_PROFILE]): Prof
       createdAt: "2026-01-03T00:00:00.000Z",
       updatedAt: "2026-01-03T00:00:00.000Z",
     })),
+    update: vi.fn(async () => null),
+    remove: vi.fn(async () => ({ status: "not_found" as const })),
   };
 }
 
@@ -44,6 +55,9 @@ function makeApp(repo: ProfilesRepository) {
   const app = new Hono().basePath("/api");
   app.get("/health", (c) => c.json({ ok: true }));
   app.get("/profiles", (c) => c.json([]));
+  app.get("/profiles/summaries", (c) => c.json([]));
+  app.patch("/profiles/:id", (c) => c.json({ id: c.req.param("id") }));
+  app.delete("/profiles/:id", (c) => c.json({ deletedId: c.req.param("id") }));
   app.get("/channels", (c) => c.json([]));
   app.get("/gmail/status", (c) => c.json({ state: "not_configured" }));
   app.get("/quiz/status", (c) => c.json({ status: "idle" }));
@@ -147,12 +161,15 @@ describe("resolveProfile middleware (AC-002 / AC-003)", () => {
     expect(repo.getDefault).not.toHaveBeenCalled();
   });
 
-  it("no intercepta PATCH/DELETE /api/profiles/:id con header inválido (sigue siendo 404)", async () => {
+  it("no intercepta GET /api/profiles/summaries ni PATCH/DELETE /api/profiles/:id con header inválido", async () => {
     const repo = makeRepo();
     const app = makeApp(repo);
     const headers = { [PROFILE_HEADER]: "no-num" };
-    expect((await app.request("/api/profiles/1", { method: "PATCH", headers })).status).toBe(404);
-    expect((await app.request("/api/profiles/1", { method: "DELETE", headers })).status).toBe(404);
+    expect((await app.request("/api/profiles/summaries", { headers })).status).toBe(200);
+    expect((await app.request("/api/profiles/1", { method: "PATCH", headers })).status).toBe(200);
+    expect((await app.request("/api/profiles/1", { method: "DELETE", headers })).status).toBe(200);
+    expect(repo.get).not.toHaveBeenCalled();
+    expect(repo.getDefault).not.toHaveBeenCalled();
   });
 
   it("se aplica también a /profile-order, /index/status y /vacancies", async () => {
