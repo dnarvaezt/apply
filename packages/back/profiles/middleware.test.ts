@@ -68,6 +68,9 @@ function makeApp(repo: ProfilesRepository) {
   app.get("/profile-order", (c) => c.json({ profileId: c.get("profileId") }));
   app.get("/index/status", (c) => c.json({ profileId: c.get("profileId") }));
   app.get("/vacancies", (c) => c.json({ profileId: c.get("profileId") }));
+  app.get("/companies", (c) => c.json({ profileId: c.get("profileId") }));
+  app.get("/companies/:id", (c) => c.json({ profileId: c.get("profileId") }));
+  app.post("/companies/:id/archive", (c) => c.json({ profileId: c.get("profileId") }));
   return app;
 }
 
@@ -172,10 +175,16 @@ describe("resolveProfile middleware (AC-002 / AC-003)", () => {
     expect(repo.getDefault).not.toHaveBeenCalled();
   });
 
-  it("se aplica también a /profile-order, /index/status y /vacancies", async () => {
+  it("se aplica también a /profile-order, /index/status, /vacancies y /companies/*", async () => {
     const repo = makeRepo();
     const app = makeApp(repo);
-    for (const url of ["/api/profile-order", "/api/index/status", "/api/vacancies"]) {
+    for (const url of [
+      "/api/profile-order",
+      "/api/index/status",
+      "/api/vacancies",
+      "/api/companies",
+      "/api/companies/10",
+    ]) {
       const ok = await app.request(url, { headers: { [PROFILE_HEADER]: "2" } });
       expect(ok.status, url).toBe(200);
       expect(await ok.json()).toEqual({ profileId: 2 });
@@ -183,6 +192,19 @@ describe("resolveProfile middleware (AC-002 / AC-003)", () => {
       const missing = await app.request(url, { headers: { [PROFILE_HEADER]: "99999" } });
       expect(missing.status, url).toBe(404);
     }
+
+    const archivedOk = await app.request("/api/companies/10/archive", {
+      method: "POST",
+      headers: { Cookie: `${PROFILE_COOKIE}=2` },
+    });
+    expect(archivedOk.status).toBe(200);
+    expect(await archivedOk.json()).toEqual({ profileId: 2 });
+
+    const archivedBad = await app.request("/api/companies/10/archive", {
+      method: "POST",
+      headers: { [PROFILE_HEADER]: "no-num" },
+    });
+    expect(archivedBad.status).toBe(400);
   });
 
   it("responde 500 si no existe perfil por defecto en el fallback", async () => {

@@ -7,6 +7,8 @@ import { createApplicationsRepository } from "./applications/repository.ts";
 import { applicationRoutes } from "./applications/routes.ts";
 import { claudeBinaryExists } from "./claude/binary.ts";
 import { readClaudeConfig } from "./claude/cli.ts";
+import { createCompaniesRepository } from "./companies/repository.ts";
+import { companyRoutes } from "./companies/routes.ts";
 import { createContactsRepository } from "./contacts/repository.ts";
 import { contactRoutes } from "./contacts/routes.ts";
 import { createCvsRepository } from "./cvs/repository.ts";
@@ -176,6 +178,7 @@ app.route(
   }),
 );
 app.route("/", applicationRoutes({ repo: applicationsRepo }));
+app.route("/", companyRoutes({ repo: createCompaniesRepository(db) }));
 app.route("/", contactRoutes({ repo: createContactsRepository(db) }));
 app.route("/", metricRoutes({ repo: createMetricsRepository(db) }));
 app.route("/", processRoutes({ repo: createProcessRepository(db) }));

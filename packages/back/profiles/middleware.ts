@@ -29,6 +29,7 @@ export const SCOPED_PROFILE_PATHS = [
   "/profile-order",
   "/index/*",
   "/vacancies/*",
+  "/companies/*",
   "/cvs/*",
   "/applications/*",
   "/contacts/*",
