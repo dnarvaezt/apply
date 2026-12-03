@@ -2,9 +2,10 @@ import { mkdir, mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Vacancy } from "@apply/shared";
-import { asc, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { profileChunks } from "#db";
+import { profileChunks, profiles } from "#db";
+import { createProfilesRepository } from "../profiles/repository.ts";
 import { createIsolatedDb, type IsolatedDb } from "../test/test-db.ts";
 import { EMBED_MODEL, embed } from "./embed.ts";
 import { createRagIndex } from "./index.ts";
@@ -30,11 +31,13 @@ const PROFILE = {
 let iso: IsolatedDb;
 let dir: string;
 let embedCalls: number;
+let defaultProfileId: number;
 
-function rag(model = EMBED_MODEL) {
+function rag(model = EMBED_MODEL, profileId = defaultProfileId, profileDir = dir) {
   return createRagIndex({
     db: iso.db,
-    profileDir: dir,
+    profileId,
+    profileDir,
     model,
     embed: async (texts, kind) => {
       embedCalls++;
@@ -47,11 +50,18 @@ async function rows() {
   return iso.db
     .select()
     .from(profileChunks)
-    .orderBy(asc(profileChunks.sourcePath), asc(profileChunks.chunkIndex));
+    .orderBy(
+      asc(profileChunks.profileId),
+      asc(profileChunks.sourcePath),
+      asc(profileChunks.chunkIndex),
+    );
 }
 
 beforeAll(async () => {
   iso = await createIsolatedDb();
+  const def = await createProfilesRepository(iso.db).getDefault();
+  if (!def) throw new Error("falta perfil default");
+  defaultProfileId = Number(def.id);
   // Carga el modelo local (y lo descarga la primera vez) fuera del tiempo de cada prueba.
   await embed(["calentamiento"], "passage");
 });
@@ -62,6 +72,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await iso.db.execute(sql`TRUNCATE profile_chunks RESTART IDENTITY`);
+  await iso.db.delete(profiles).where(eq(profiles.isDefault, false));
   dir = await mkdtemp(path.join(tmpdir(), "apply-rag-"));
   await mkdir(dir, { recursive: true });
   for (const [name, content] of Object.entries(PROFILE)) {
@@ -223,5 +234,84 @@ describe("índice RAG en pgvector", () => {
       expect.arrayContaining(["00-contacto.md#0", "10-experiencia.md#0"]),
     );
     expect(new Set(report.chunks.map((c) => c.id)).size).toBe(report.chunks.length);
+  });
+
+  it("AC-005 (#99): dos perfiles indexan 00-perfil.md concurrentemente y recuperan evidencia exclusiva", async () => {
+    const profilesRepo = createProfilesRepository(iso.db);
+    const second = await profilesRepo.create({ name: "Frontend" });
+    const profileId2 = Number(second.id);
+
+    const dir1 = await mkdtemp(path.join(tmpdir(), "apply-rag-p1-"));
+    const dir2 = await mkdtemp(path.join(tmpdir(), "apply-rag-p2-"));
+    try {
+      await writeFile(
+        path.join(dir1, "00-perfil.md"),
+        "# Perfil Backend\n\nIngeniero Rust y PostgreSQL con sistemas distribuidos.\n",
+        "utf8",
+      );
+      await writeFile(
+        path.join(dir2, "00-perfil.md"),
+        "# Perfil Frontend\n\nEspecialista React, Next.js y diseño de interfaces accesibles.\n",
+        "utf8",
+      );
+      await writeFile(
+        path.join(dir2, "10-ui.md"),
+        "# Experiencia UI\n\nSistemas de diseño con Tailwind CSS y WCAG.\n",
+        "utf8",
+      );
+
+      const rag1 = rag(EMBED_MODEL, defaultProfileId, dir1);
+      const rag2 = rag(EMBED_MODEL, profileId2, dir2);
+
+      // Indexación concurrente sobre el mismo source_path (`00-perfil.md`) sin choque ni bloqueo cruzado
+      const [status1, status2] = await Promise.all([rag1.buildIndex(), rag2.buildIndex()]);
+      expect(status1).toMatchObject({ files: 1, chunks: 1, stale: false });
+      expect(status2).toMatchObject({ files: 2, chunks: 2, stale: false });
+
+      // Ambos perfiles coexisten en `profile_chunks` con su propio `profile_id`
+      const stored = await rows();
+      expect(stored.map((r) => [r.profileId, r.sourcePath])).toEqual([
+        [defaultProfileId, "00-perfil.md"],
+        [profileId2, "00-perfil.md"],
+        [profileId2, "10-ui.md"],
+      ]);
+
+      // getIndexStatus es exclusivo de cada perfil y ninguno queda stale tras indexar el otro
+      expect(await rag1.getIndexStatus()).toMatchObject({ files: 1, chunks: 1, stale: false });
+      expect(await rag2.getIndexStatus()).toMatchObject({ files: 2, chunks: 2, stale: false });
+
+      // retrieveForVacancy solo devuelve fragmentos del perfil consultado sin re-indexar el otro
+      const vacancy = {
+        id: "99",
+        title: "Frontend Engineer",
+        summary: "React y accesibilidad",
+        mustHave: ["React, Next.js y sistemas de diseño con Tailwind CSS"],
+        niceToHave: ["Rust y PostgreSQL"],
+        responsibilities: ["Construir interfaces"],
+      } as Vacancy;
+
+      const [report1, report2] = await Promise.all([
+        rag1.retrieveForVacancy(vacancy),
+        rag2.retrieveForVacancy(vacancy),
+      ]);
+
+      expect(report1.chunks.every((c) => !c.text.includes("React"))).toBe(true);
+      expect(report1.chunks.some((c) => c.text.includes("Rust"))).toBe(true);
+      expect(report2.chunks.every((c) => !c.text.includes("Rust"))).toBe(true);
+      expect(report2.chunks.some((c) => c.text.includes("React"))).toBe(true);
+      expect(report2.chunks.some((c) => c.file === "10-ui.md")).toBe(true);
+
+      // Modificar el perfil 1 solo marca stale al perfil 1
+      await writeFile(
+        path.join(dir1, "00-perfil.md"),
+        "# Perfil Backend\n\nIngeniero Rust, Go y PostgreSQL.\n",
+        "utf8",
+      );
+      expect((await rag1.getIndexStatus()).stale).toBe(true);
+      expect((await rag2.getIndexStatus()).stale).toBe(false);
+    } finally {
+      await rm(dir1, { recursive: true, force: true });
+      await rm(dir2, { recursive: true, force: true });
+    }
   });
 });

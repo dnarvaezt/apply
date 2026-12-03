@@ -1,7 +1,6 @@
 import { and, asc, cosineDistance, count, eq, inArray, like, max, sql } from "drizzle-orm";
 import { profileChunks } from "#db";
 import type { Db } from "../db.ts";
-import { resolveDefaultProfileId } from "../profiles/repository.ts";
 import type { Chunk } from "./chunk.ts";
 import { ALWAYS_PREFIX, fromContent, toContent } from "./match.ts";
 
@@ -28,10 +27,10 @@ function toChunk(row: { path: string; index: number; content: string }): Chunk {
   return { id: `${row.path}#${row.index}`, file: row.path, ...fromContent(row.content) };
 }
 
-/** Fragmentos del perfil en `profile_chunks` (D2): un archivo = un grupo de filas con su hash. */
+/** Fragmentos del perfil en `profile_chunks` (D2): un archivo = un grupo de filas con su hash, aislado por `profileId`. */
 export function createProfileChunksRepository(db: Db) {
-  /** Un registro por archivo indexado (hash y modelo de su primera fila). */
-  async function sources(): Promise<StoredSource[]> {
+  /** Un registro por archivo indexado del perfil (hash y modelo de su primera fila). */
+  async function sources(profileId: number): Promise<StoredSource[]> {
     const rows = await db
       .selectDistinctOn([profileChunks.sourcePath, profileChunks.embedModel], {
         path: profileChunks.sourcePath,
@@ -39,28 +38,34 @@ export function createProfileChunksRepository(db: Db) {
         model: profileChunks.embedModel,
       })
       .from(profileChunks)
+      .where(eq(profileChunks.profileId, profileId))
       .orderBy(asc(profileChunks.sourcePath), asc(profileChunks.embedModel));
     return rows;
   }
 
-  async function summary(): Promise<{ chunks: number; builtAt: Date | null }> {
+  async function summary(profileId: number): Promise<{ chunks: number; builtAt: Date | null }> {
     const [row] = await db
       .select({ chunks: count(), builtAt: max(profileChunks.createdAt) })
-      .from(profileChunks);
+      .from(profileChunks)
+      .where(eq(profileChunks.profileId, profileId));
     return { chunks: row?.chunks ?? 0, builtAt: row?.builtAt ?? null };
   }
 
   /**
    * Reemplaza en una transacción las filas de los archivos dados y borra las de `removed`.
-   * Un lock de transacción serializa las reconstrucciones simultáneas: la segunda borra lo que
-   * insertó la primera en vez de chocar con `profile_chunks_profile_source_chunk_uq`.
+   * El lock de transacción se parametriza por `profileId` para serializar reconstrucciones
+   * del mismo perfil sin bloquear a otros perfiles.
    */
-  async function replace(files: FileChunks[], removed: string[], model: string): Promise<void> {
+  async function replace(
+    profileId: number,
+    files: FileChunks[],
+    removed: string[],
+    model: string,
+  ): Promise<void> {
     const paths = [...removed, ...files.map((f) => f.path)];
     if (paths.length === 0) return;
     await db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('profile_chunks'))`);
-      const profileId = await resolveDefaultProfileId(tx);
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('profile_chunks'), ${profileId})`);
       await tx
         .delete(profileChunks)
         .where(
@@ -82,8 +87,9 @@ export function createProfileChunksRepository(db: Db) {
     });
   }
 
-  /** Búsqueda exacta por similitud coseno en pgvector, sobre todos los fragmentos del modelo. */
+  /** Búsqueda exacta por similitud coseno en pgvector, sobre los fragmentos del perfil y modelo. */
   async function similar(
+    profileId: number,
     vector: number[],
     model: string,
   ): Promise<{ chunk: Chunk; sem: number }[]> {
@@ -91,18 +97,19 @@ export function createProfileChunksRepository(db: Db) {
     const rows = await db
       .select({ ...chunkColumns, sem: sql<number>`1 - (${distance})`.mapWith(Number) })
       .from(profileChunks)
-      .where(eq(profileChunks.embedModel, model))
+      .where(and(eq(profileChunks.profileId, profileId), eq(profileChunks.embedModel, model)))
       .orderBy(distance);
     return rows.map((r) => ({ chunk: toChunk(r), sem: r.sem }));
   }
 
-  /** Fragmentos de los archivos `00-`, que siempre van al contexto. */
-  async function always(model: string): Promise<Chunk[]> {
+  /** Fragmentos de los archivos `00-` del perfil, que siempre van al contexto. */
+  async function always(profileId: number, model: string): Promise<Chunk[]> {
     const rows = await db
       .select(chunkColumns)
       .from(profileChunks)
       .where(
         and(
+          eq(profileChunks.profileId, profileId),
           like(profileChunks.sourcePath, `${ALWAYS_PREFIX}%`),
           eq(profileChunks.embedModel, model),
         ),

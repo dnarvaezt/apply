@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { IndexStatus, MatchReport, Vacancy } from "@apply/shared";
 import { type Db, getDb } from "../db.ts";
-import { listFiles, mtime, PROFILE_DIR } from "../storage.ts";
+import { resolveDefaultProfileId } from "../profiles/repository.ts";
+import { ensureProfileDir, listFiles, mtime, PROFILE_DIR } from "../storage.ts";
 import { type Chunk, chunkMarkdown } from "./chunk.ts";
 import { EMBED_MODEL, embed } from "./embed.ts";
 import { buildMatchReport, isStale, rankChunks, vacancyQueries } from "./match.ts";
@@ -11,6 +12,7 @@ import { createProfileChunksRepository, type FileChunks } from "./repository.ts"
 
 export interface RagDeps {
   db: Db;
+  profileId: number;
   profileDir: string;
   model: string;
   embed: (texts: string[], kind: "query" | "passage") => Promise<number[][]>;
@@ -25,7 +27,7 @@ interface ProfileFile {
 
 /**
  * Índice RAG del perfil sobre `profile_chunks` (pgvector, D2). Los `.md` del perfil siguen
- * siendo la fuente; la ingesta es incremental por hash de archivo y por `embed_model`.
+ * siendo la fuente; la ingesta es incremental por hash de archivo, `profile_id` y `embed_model`.
  */
 export function createRagIndex(deps: RagDeps) {
   const repo = createProfileChunksRepository(deps.db);
@@ -51,7 +53,10 @@ export function createRagIndex(deps: RagDeps) {
 
   async function status(files: ProfileFile[]): Promise<IndexStatus> {
     const current = new Map(indexable(files).map((f) => [f.path, f.hash]));
-    const [stored, { chunks, builtAt }] = await Promise.all([repo.sources(), repo.summary()]);
+    const [stored, { chunks, builtAt }] = await Promise.all([
+      repo.sources(deps.profileId),
+      repo.summary(deps.profileId),
+    ]);
     return {
       builtAt: builtAt?.toISOString() ?? null,
       files: files.length,
@@ -68,7 +73,7 @@ export function createRagIndex(deps: RagDeps) {
   async function buildIndex(): Promise<IndexStatus> {
     const files = await scan();
     const wanted = indexable(files);
-    const stored = await repo.sources();
+    const stored = await repo.sources(deps.profileId);
     // Un archivo está al día si todas sus filas tienen su hash actual y el modelo actual.
     const outdated = new Set(stored.filter((s) => s.model !== deps.model).map((s) => s.path));
     const fresh = new Set(
@@ -92,7 +97,7 @@ export function createRagIndex(deps: RagDeps) {
         ...f,
         chunks: f.chunks.map((c) => ({ ...c, vector: vectors[i++] })),
       }));
-      await repo.replace(withVectors, removed, deps.model);
+      await repo.replace(deps.profileId, withVectors, removed, deps.model);
     }
     return status(files);
   }
@@ -115,29 +120,59 @@ export function createRagIndex(deps: RagDeps) {
     );
     const ranked = await Promise.all(
       queries.map(async (q, qi) =>
-        rankChunks(q.text, await repo.similar(qVectors[qi], deps.model)),
+        rankChunks(q.text, await repo.similar(deps.profileId, qVectors[qi], deps.model)),
       ),
     );
-    return buildMatchReport(vacancy.id, queries, ranked, await repo.always(deps.model));
+    return buildMatchReport(
+      vacancy.id,
+      queries,
+      ranked,
+      await repo.always(deps.profileId, deps.model),
+    );
   }
 
   return { getIndexStatus, buildIndex, ensureFreshIndex, retrieveForVacancy };
 }
 
-let defaultIndex: ReturnType<typeof createRagIndex> | undefined;
+const indexByProfile = new Map<number, ReturnType<typeof createRagIndex>>();
 
-/** Índice de la API: base de `DATABASE_URL`, perfil de `data/profile` y el modelo de `EMBED_MODEL`. */
-function rag() {
-  defaultIndex ??= createRagIndex({
-    db: getDb(),
-    profileDir: PROFILE_DIR,
+/**
+ * Índice de la API aislado por perfil: base de `DATABASE_URL`, directorio
+ * `data/profiles/<profileId>/` y el modelo de `EMBED_MODEL`.
+ */
+async function rag(profileId?: number) {
+  if (profileId !== undefined) {
+    const cached = indexByProfile.get(profileId);
+    if (cached) return cached;
+  }
+  const db = getDb();
+  const defaultId = await resolveDefaultProfileId(db);
+  const resolvedId = profileId ?? defaultId;
+  const cached = indexByProfile.get(resolvedId);
+  if (cached) return cached;
+
+  const dir = await ensureProfileDir(
+    resolvedId,
+    resolvedId === defaultId ? { legacyDir: PROFILE_DIR } : undefined,
+  );
+  const index = createRagIndex({
+    db,
+    profileId: resolvedId,
+    profileDir: dir,
     model: EMBED_MODEL,
     embed,
   });
-  return defaultIndex;
+  indexByProfile.set(resolvedId, index);
+  return index;
 }
 
-export const getIndexStatus = () => rag().getIndexStatus();
-export const buildIndex = () => rag().buildIndex();
-export const ensureFreshIndex = () => rag().ensureFreshIndex();
-export const retrieveForVacancy = (vacancy: Vacancy) => rag().retrieveForVacancy(vacancy);
+export const getIndexStatus = async (profileId?: number): Promise<IndexStatus> =>
+  (await rag(profileId)).getIndexStatus();
+export const buildIndex = async (profileId?: number): Promise<IndexStatus> =>
+  (await rag(profileId)).buildIndex();
+export const ensureFreshIndex = async (profileId?: number): Promise<IndexStatus> =>
+  (await rag(profileId)).ensureFreshIndex();
+export const retrieveForVacancy = async (
+  vacancy: Vacancy,
+  profileId?: number,
+): Promise<MatchReport> => (await rag(profileId)).retrieveForVacancy(vacancy);

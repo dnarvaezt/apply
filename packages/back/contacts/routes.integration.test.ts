@@ -10,6 +10,7 @@ import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { channelRoutes } from "../applications/channel-routes.ts";
 import { createApplicationsRepository } from "../applications/repository.ts";
 import { applicationRoutes } from "../applications/routes.ts";
 import { newVacancy } from "../test/fixtures.ts";
@@ -43,9 +44,11 @@ let vacancies: ReturnType<typeof createVacanciesRepository>;
 beforeAll(async () => {
   iso = await createIsolatedDb();
   vacancies = createVacanciesRepository(iso.db);
+  const applicationsRepo = createApplicationsRepository(iso.db);
   app = new Hono()
     .basePath("/api")
-    .route("/", applicationRoutes({ repo: createApplicationsRepository(iso.db) }))
+    .route("/", channelRoutes({ repo: applicationsRepo }))
+    .route("/", applicationRoutes({ repo: applicationsRepo }))
     .route("/", contactRoutes({ repo: createContactsRepository(iso.db) }));
 });
 
