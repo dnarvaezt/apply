@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -6,8 +6,10 @@ import {
   cvPdfFilename,
   DATA_DIR,
   ensureDataDirs,
+  ensureProfileDir,
   listFiles,
   mtime,
+  profileDir,
   removeFile,
   safeName,
   slugify,
@@ -42,6 +44,111 @@ describe("ensureDataDirs", () => {
     await ensureDataDirs(dir);
     expect(await listFiles(dir, ".md")).toEqual(["mio.md"]);
     expect(await readFile(path.join(dir, "mio.md"), "utf8")).toBe("# Mío");
+  });
+
+  it("crea también el directorio de perfiles sin requerir base de datos", async () => {
+    const profile = path.join(dir, "profile");
+    const profiles = path.join(dir, "profiles");
+    await ensureDataDirs(profile, profiles);
+    expect((await stat(profiles)).isDirectory()).toBe(true);
+    expect((await stat(profile)).isDirectory()).toBe(true);
+  });
+});
+
+describe("profileDir", () => {
+  it("resuelve data/profiles/<profileId> para ids enteros positivos", () => {
+    expect(profileDir(1, dir)).toBe(path.join(dir, "profiles", "1"));
+    expect(profileDir("42", dir)).toBe(path.join(dir, "profiles", "42"));
+    expect(profileDir(7)).toBe(path.join(DATA_DIR, "profiles", "7"));
+  });
+
+  it("rechaza ids inválidos o con path traversal", () => {
+    for (const bad of ["", "0", "-1", "abc", "../etc", "1/2", "1..2", "01", "2147483648"]) {
+      expect(() => profileDir(bad, dir), bad).toThrow("Id de perfil inválido");
+    }
+    expect(() => profileDir(0, dir)).toThrow("Id de perfil inválido");
+    expect(() => profileDir(-5, dir)).toThrow("Id de perfil inválido");
+  });
+});
+
+describe("ensureProfileDir", () => {
+  it("es no-op si el directorio destino ya existe aunque esté vacío", async () => {
+    const target = profileDir(1, dir);
+    await mkdir(target, { recursive: true });
+    const legacy = path.join(dir, "legacy");
+    await mkdir(legacy, { recursive: true });
+    await writeFile(path.join(legacy, "viejo.md"), "# Viejo");
+
+    const resolved = await ensureProfileDir(1, { legacyDir: legacy, dataDir: dir });
+    expect(resolved).toBe(target);
+    expect(await listFiles(target, ".md")).toEqual([]);
+  });
+
+  it("es no-op si el directorio destino ya tiene archivos modificados", async () => {
+    const target = profileDir(2, dir);
+    await mkdir(target, { recursive: true });
+    await writeFile(path.join(target, "custom.md"), "# Editado");
+
+    const resolved = await ensureProfileDir("2", { dataDir: dir });
+    expect(resolved).toBe(target);
+    expect(await listFiles(target, ".md")).toEqual(["custom.md"]);
+    expect(await readFile(path.join(target, "custom.md"), "utf8")).toBe("# Editado");
+  });
+
+  it("copia .md y .order.json desde legacyDir de forma no destructiva cuando el destino no existe", async () => {
+    const legacy = path.join(dir, "profile");
+    await mkdir(path.join(legacy, "sub"), { recursive: true });
+    await writeFile(path.join(legacy, "00-resumen.md"), "# Resumen");
+    await writeFile(path.join(legacy, "experiencia.md"), "# Exp");
+    await writeFile(
+      path.join(legacy, ".order.json"),
+      '{"mode":"custom","order":["experiencia.md"]}',
+    );
+    await writeFile(path.join(legacy, "ignorar.txt"), "no copiar");
+
+    const target = await ensureProfileDir(3, { legacyDir: legacy, dataDir: dir });
+    expect(target).toBe(path.join(dir, "profiles", "3"));
+    expect(await listFiles(target, ".md")).toEqual(["00-resumen.md", "experiencia.md"]);
+    expect(await readFile(path.join(target, "00-resumen.md"), "utf8")).toBe("# Resumen");
+    expect(await readFile(path.join(target, ".order.json"), "utf8")).toBe(
+      '{"mode":"custom","order":["experiencia.md"]}',
+    );
+    await expect(stat(path.join(target, "ignorar.txt"))).rejects.toThrow();
+    await expect(stat(path.join(target, "sub"))).rejects.toThrow();
+
+    // legacyDir queda completamente intacto
+    expect(await listFiles(legacy, ".md")).toEqual(["00-resumen.md", "experiencia.md"]);
+    expect(await readFile(path.join(legacy, ".order.json"), "utf8")).toBe(
+      '{"mode":"custom","order":["experiencia.md"]}',
+    );
+  });
+
+  it("siembra PROFILE_TEMPLATES cuando el destino no existe y no se provee legacyDir", async () => {
+    const target = await ensureProfileDir(4, { dataDir: dir });
+    expect(target).toBe(path.join(dir, "profiles", "4"));
+    expect(await listFiles(target, ".md")).toEqual(Object.keys(PROFILE_TEMPLATES).sort());
+    const [first, content] = Object.entries(PROFILE_TEMPLATES)[0] ?? [];
+    expect(await readFile(path.join(target, first as string), "utf8")).toBe(content);
+  });
+
+  it("siembra PROFILE_TEMPLATES cuando legacyDir no existe o está vacío", async () => {
+    const missing = await ensureProfileDir(5, {
+      legacyDir: path.join(dir, "no-existe"),
+      dataDir: dir,
+    });
+    expect(await listFiles(missing, ".md")).toEqual(Object.keys(PROFILE_TEMPLATES).sort());
+
+    const emptyLegacy = path.join(dir, "empty-legacy");
+    await mkdir(emptyLegacy, { recursive: true });
+    await writeFile(path.join(emptyLegacy, "notas.txt"), "ignorado");
+    const fromEmpty = await ensureProfileDir(6, { legacyDir: emptyLegacy, dataDir: dir });
+    expect(await listFiles(fromEmpty, ".md")).toEqual(Object.keys(PROFILE_TEMPLATES).sort());
+  });
+
+  it("rechaza ids inválidos sin crear directorios", async () => {
+    await expect(ensureProfileDir("../escape", { dataDir: dir })).rejects.toThrow(
+      "Id de perfil inválido",
+    );
   });
 });
 

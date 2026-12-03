@@ -3,6 +3,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { applications, cvs, matchReports, outboundEmails, vacancies } from "#db";
 import type { Db, Executor } from "../db.ts";
 import { formatId, parseId } from "../ids.ts";
+import { resolveDefaultProfileId } from "../profiles/repository.ts";
 
 export interface NewCv {
   vacancyId: string | null;
@@ -69,9 +70,11 @@ export function createCvsRepository(db: Db) {
 
     async create(input: NewCv): Promise<CvDoc> {
       const vacancyId = input.vacancyId === null ? null : parseId(input.vacancyId);
+      const profileId = await resolveDefaultProfileId(db);
       const [row] = await db
         .insert(cvs)
         .values({
+          profileId,
           vacancyId,
           title: input.title,
           content: input.markdown,
@@ -95,9 +98,11 @@ export function createCvsRepository(db: Db) {
           .from(cvs)
           .where(eq(cvs.vacancyId, vacancyId));
         for (const { id } of current) await deleteCv(tx, id);
+        const profileId = await resolveDefaultProfileId(tx);
         const [inserted] = await tx
           .insert(cvs)
           .values({
+            profileId,
             vacancyId,
             title: input.title,
             content: input.markdown,
@@ -129,9 +134,11 @@ export function createCvsRepository(db: Db) {
               .select({ id: vacancies.id, language: vacancies.language })
               .from(vacancies)
               .where(eq(vacancies.legacyId, cv.vacancyLegacyId));
+      const profileId = await resolveDefaultProfileId(db);
       const rows = await db
         .insert(cvs)
         .values({
+          profileId,
           legacyId: cv.legacyId,
           vacancyId: vacancy?.id ?? null,
           title: cv.title,

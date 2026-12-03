@@ -3,6 +3,7 @@ import path from "node:path";
 import { asc, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applications, contacts, vacancies, vacancyContacts, vacancyStatusChanges } from "#db";
+import { resolveDefaultProfileId } from "../../profiles/repository.ts";
 import { newVacancy } from "../../test/fixtures.ts";
 import { createIsolatedDb, type IsolatedDb } from "../../test/test-db.ts";
 import { createVacanciesRepository } from "../../vacancies/repository.ts";
@@ -60,9 +61,13 @@ describe("migración 0011: el proceso pasa de la postulación a la vacante (#80)
     const current = await app(offer, "offer", "2026-02-01T00:00:00Z");
     await app(rejected, "rejected", "2026-01-10T00:00:00Z");
     await app(accepted, "offer_accepted", "2026-01-20T00:00:00Z");
+    const defaultProfileId = await resolveDefaultProfileId(iso.db);
     const [luis, marta] = await iso.db
       .insert(contacts)
-      .values([{ name: "Luis" }, { name: "Marta" }])
+      .values([
+        { profileId: defaultProfileId, name: "Luis" },
+        { profileId: defaultProfileId, name: "Marta" },
+      ])
       .returning({ id: contacts.id });
     await iso.db.execute(
       sql`INSERT INTO application_contacts (application_id, contact_id, is_process_start)

@@ -3,6 +3,7 @@ import path from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applications, cvs, matchReports, outboundEmails } from "#db";
+import { resolveDefaultProfileId } from "../../profiles/repository.ts";
 import { newVacancy } from "../../test/fixtures.ts";
 import { createIsolatedDb, type IsolatedDb } from "../../test/test-db.ts";
 import { createVacanciesRepository } from "../../vacancies/repository.ts";
@@ -25,9 +26,11 @@ afterAll(async () => {
 });
 
 async function insertCv(vacancyId: number | null, title: string, createdAt: string) {
+  const profileId = await resolveDefaultProfileId(iso.db);
   const [row] = await iso.db
     .insert(cvs)
     .values({
+      profileId,
       vacancyId,
       title,
       content: `# ${title}`,

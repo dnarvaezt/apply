@@ -1,20 +1,95 @@
-import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { parseId } from "./ids.ts";
 import { resolveDataDir } from "./paths.ts";
 import { PROFILE_TEMPLATES } from "./templates.ts";
 
 export const DATA_DIR = resolveDataDir(process.env.CV_DATA_DIR);
 export const PROFILE_DIR = path.join(DATA_DIR, "profile");
+export const PROFILES_DIR = path.join(DATA_DIR, "profiles");
 
-/** Crea el perfil con las plantillas si no tiene ningún `.md`; nunca pisa lo que ya existe. */
-export async function ensureDataDirs(profileDir = PROFILE_DIR): Promise<void> {
+const LEGACY_PROFILE_ORDER_FILE = ".order.json";
+
+async function seedTemplates(dir: string): Promise<void> {
+  for (const [name, content] of Object.entries(PROFILE_TEMPLATES)) {
+    await writeFile(path.join(dir, name), content, "utf8");
+  }
+}
+
+/**
+ * Prepara el directorio de datos sin consultar PostgreSQL: crea `data/profiles/` (si aplica)
+ * y el perfil legacy con plantillas cuando no tiene ningún `.md`.
+ */
+export async function ensureDataDirs(
+  profileDir = PROFILE_DIR,
+  profilesDir = profileDir === PROFILE_DIR ? PROFILES_DIR : undefined,
+): Promise<void> {
+  if (profilesDir) await mkdir(profilesDir, { recursive: true });
   await mkdir(profileDir, { recursive: true });
   const existing = await listFiles(profileDir, ".md");
-  if (existing.length === 0) {
-    for (const [name, content] of Object.entries(PROFILE_TEMPLATES)) {
-      await writeFile(path.join(profileDir, name), content, "utf8");
+  if (existing.length === 0) await seedTemplates(profileDir);
+}
+
+/** Ruta aislada `data/profiles/<profileId>`; valida el id con `parseId` contra path traversal. */
+export function profileDir(profileId: string | number, baseDir = DATA_DIR): string {
+  const numeric = parseId(String(profileId));
+  if (numeric === null) throw new Error("Id de perfil inválido");
+  return path.join(baseDir, "profiles", String(numeric));
+}
+
+export interface EnsureProfileDirOptions {
+  legacyDir?: string;
+  dataDir?: string;
+}
+
+async function listLegacyProfileFiles(legacyDir: string): Promise<string[]> {
+  try {
+    const entries = await readdir(legacyDir, { withFileTypes: true });
+    return entries
+      .filter(
+        (entry) =>
+          entry.isFile() &&
+          (entry.name.endsWith(".md") || entry.name === LEGACY_PROFILE_ORDER_FILE),
+      )
+      .map((entry) => entry.name)
+      .sort();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+/**
+ * Garantiza la existencia de `data/profiles/<profileId>/`:
+ * 1. Si el directorio ya existe → no-op (nunca resucita borrados ni pisa existentes).
+ * 2. Si `ENOENT` y `legacyDir` tiene `.md` o `.order.json` → copia sin alterar `legacyDir`.
+ * 3. Si `ENOENT` y sin archivos legacy → crea el directorio y siembra `PROFILE_TEMPLATES`.
+ */
+export async function ensureProfileDir(
+  profileId: string | number,
+  options: EnsureProfileDirOptions = {},
+): Promise<string> {
+  const targetDir = profileDir(profileId, options.dataDir);
+  try {
+    await stat(targetDir);
+    return targetDir;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+
+  await mkdir(targetDir, { recursive: true });
+  if (options.legacyDir) {
+    const legacyFiles = await listLegacyProfileFiles(options.legacyDir);
+    if (legacyFiles.length > 0) {
+      for (const name of legacyFiles) {
+        await copyFile(path.join(options.legacyDir, name), path.join(targetDir, name));
+      }
+      return targetDir;
     }
   }
+
+  await seedTemplates(targetDir);
+  return targetDir;
 }
 
 export async function listFiles(dir: string, ext: string): Promise<string[]> {
