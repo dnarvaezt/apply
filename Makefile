@@ -35,7 +35,7 @@ install: ## Instala dependencias
 start: db-up db-migrate ## Levanta Postgres, migra y arranca API + web en segundo plano
 	@if $(running); then echo "Ya corre (PID $$(cat $(PID_FILE))). Usa 'make restart'"; exit 0; fi; \
 	mkdir -p $(RUN_DIR); \
-	setsid nohup $(DEV_CMD) > $(LOG_FILE) 2>&1 < /dev/null & echo $$! > $(PID_FILE); \
+	nohup $(DEV_CMD) > $(LOG_FILE) 2>&1 < /dev/null & echo $$! > $(PID_FILE); \
 	sleep 1; \
 	if $(running); then \
 		echo "Arrancó (PID $$(cat $(PID_FILE))). API :3001, web http://localhost:5173 — 'make logs' para ver la salida"; \
