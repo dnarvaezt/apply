@@ -13,6 +13,10 @@ import { cvRoutes } from "./routes.ts";
 const VACANCY: Vacancy = {
   ...newVacancy({ title: "Backend Engineer" }),
   id: "7",
+  companyId: "1",
+  salary: null,
+  modality: null,
+  archivedAt: null,
   createdAt: "2026-11-01T00:00:00.000Z",
   status: "to_apply",
   discardReason: null,

@@ -1,4 +1,4 @@
-import type { Vacancy } from "@apply/shared";
+import type { Vacancy, VacancyModality } from "@apply/shared";
 import { and, desc, eq } from "drizzle-orm";
 import { companies, cvs, matchReports, platforms, vacancies } from "#db";
 import { upsertCompany } from "../companies/repository.ts";
@@ -10,8 +10,20 @@ import { resolvePostedAt } from "./posted-at.ts";
 import { vacancySource } from "./source.ts";
 
 /** `fromImage` solo decide la columna `source`: no forma parte del contrato `Vacancy`. */
-export type NewVacancy = Omit<Vacancy, "id" | "createdAt" | "status" | "discardReason"> & {
+export type NewVacancy = Omit<
+  Vacancy,
+  | "id"
+  | "createdAt"
+  | "status"
+  | "discardReason"
+  | "companyId"
+  | "archivedAt"
+  | "salary"
+  | "modality"
+> & {
   fromImage?: boolean;
+  salary?: string | null;
+  modality?: VacancyModality | null;
 };
 
 const columns = {
@@ -20,9 +32,12 @@ const columns = {
   sourceUrl: vacancies.sourceUrl,
   rawText: vacancies.description,
   title: vacancies.title,
+  companyId: vacancies.companyId,
   company: companies.name,
   location: vacancies.location,
   seniority: vacancies.seniority,
+  salary: vacancies.salary,
+  modality: vacancies.modality,
   language: vacancies.language,
   summary: vacancies.summary,
   mustHave: vacancies.mustHave,
@@ -37,6 +52,7 @@ const columns = {
   postedAtPrecision: vacancies.postedAtPrecision,
   status: vacancies.status,
   discardReason: vacancies.discardReason,
+  archivedAt: vacancies.archivedAt,
 };
 
 type Row = {
@@ -50,9 +66,12 @@ function toVacancy(row: Row): Vacancy {
     sourceUrl: row.sourceUrl,
     rawText: row.rawText ?? "",
     title: row.title as string,
+    companyId: row.companyId !== null ? formatId(row.companyId) : null,
     company: row.company ?? "",
     location: row.location,
     seniority: row.seniority,
+    salary: row.salary,
+    modality: row.modality,
     language: row.language as Vacancy["language"],
     summary: row.summary as string,
     mustHave: row.mustHave as string[],
@@ -67,6 +86,7 @@ function toVacancy(row: Row): Vacancy {
     postedAtPrecision: row.postedAtPrecision as Vacancy["postedAtPrecision"],
     status: row.status as Vacancy["status"],
     discardReason: row.discardReason,
+    archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
   };
 }
 
@@ -88,11 +108,13 @@ async function toRow(
     platformId: platform.id,
     source: vacancySource(input),
     sourceUrl: input.sourceUrl,
-    companyId: await upsertCompany(tx, input.company),
+    companyId: await upsertCompany(tx, input.company, profileId),
     title: input.title,
     description: input.rawText,
     location: input.location,
     seniority: input.seniority,
+    salary: input.salary ?? null,
+    modality: input.modality ?? null,
     language: input.language,
     summary: input.summary,
     mustHave: input.mustHave,
@@ -180,7 +202,7 @@ export function createVacanciesRepository(db: Db) {
       if (!owned) return null;
       const { postedAt, company, ...rest } = fields;
       const changes: Partial<typeof vacancies.$inferInsert> = { ...rest };
-      if (company !== undefined) changes.companyId = await upsertCompany(db, company);
+      if (company !== undefined) changes.companyId = await upsertCompany(db, company, profileId);
       if (postedAt !== undefined) {
         const resolved = resolvePostedAt({ manual: postedAt }, new Date());
         changes.postedAt = resolved.postedAt;

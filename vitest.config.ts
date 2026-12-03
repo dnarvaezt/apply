@@ -1,7 +1,13 @@
 import path from "node:path";
 import { defineConfig } from "vitest/config";
 
-const alias = { "@": path.resolve(import.meta.dirname, "./packages/front/src") };
+const alias = [
+  { find: "@", replacement: path.resolve(import.meta.dirname, "./packages/front/src") },
+  {
+    find: /^@apply\/shared$/,
+    replacement: path.resolve(import.meta.dirname, "./packages/shared/index.ts"),
+  },
+];
 
 export default defineConfig({
   test: {
@@ -60,6 +66,8 @@ export default defineConfig({
         "packages/back/claude/cli.ts",
         "packages/back/claude/binary.ts",
         "packages/back/errors.ts",
+        "packages/back/pg-errors.ts",
+        "packages/shared/linkedin-url.ts",
         "packages/back/health/routes.ts",
         "packages/back/paths.ts",
         "packages/back/ids.ts",

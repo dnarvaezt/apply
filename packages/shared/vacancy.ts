@@ -1,5 +1,11 @@
 import type { DiscardReason, VacancyStatus } from "./process.ts";
 
+export const VACANCY_MODALITIES = ["remote", "hybrid", "onsite"] as const;
+export type VacancyModality = (typeof VACANCY_MODALITIES)[number];
+
+export const VACANCY_SORTS = ["newest", "oldest", "posted_desc", "company_asc"] as const;
+export type VacancySort = (typeof VACANCY_SORTS)[number];
+
 export interface Vacancy {
   id: string;
   /** Estado del proceso (#80). */
@@ -10,9 +16,12 @@ export interface Vacancy {
   sourceUrl: string | null;
   rawText: string;
   title: string;
+  companyId: string | null;
   company: string;
   location: string | null;
   seniority: string | null;
+  salary: string | null;
+  modality: VacancyModality | null;
   language: "es" | "en";
   summary: string;
   mustHave: string[];
@@ -28,6 +37,8 @@ export interface Vacancy {
   /** ISO 8601; `null` si no se conoce. */
   postedAt: string | null;
   postedAtPrecision: PostedAtPrecision;
+  /** ISO 8601; `null` mientras la vacante está activa. */
+  archivedAt: string | null;
 }
 
 /** `exact`: fecha completa; `relative`: calculada desde "hace N días"; `unknown`: sin fecha. */
@@ -47,5 +58,8 @@ export interface VacancyChanges extends VacancyManualFields {
   company?: string;
   location?: string | null;
   seniority?: string | null;
+  salary?: string | null;
+  modality?: VacancyModality | null;
+  sourceUrl?: string | null;
   summary?: string;
 }

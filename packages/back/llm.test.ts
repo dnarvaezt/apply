@@ -224,6 +224,10 @@ describe("draftApplicationEmail (AC-001, AC-002)", () => {
   const vacancy = (overrides: Partial<Vacancy> = {}): Vacancy => ({
     ...newVacancy({ language: "en", posterName: "Jane Doe", title: "Backend Engineer" }),
     id: "7",
+    companyId: "1",
+    salary: null,
+    modality: null,
+    archivedAt: null,
     createdAt: "2026-11-01T00:00:00.000Z",
     status: "to_apply",
     discardReason: null,
@@ -335,6 +339,10 @@ describe("streamCv (REQ-001, REQ-002, REQ-004)", () => {
   const vacancy: Vacancy = {
     ...newVacancy({ title: "Backend Engineer", rawText: "texto original" }),
     id: "7",
+    companyId: "1",
+    salary: null,
+    modality: null,
+    archivedAt: null,
     createdAt: "2026-11-01T00:00:00.000Z",
     status: "to_apply",
     discardReason: null,

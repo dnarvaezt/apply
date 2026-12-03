@@ -17,11 +17,15 @@ const STATEMENTS = MIGRATION.split("--> statement-breakpoint")
   .filter(Boolean);
 
 const UNDO = `
+  DROP INDEX IF EXISTS "companies_profile_normalized_uq";
+  DROP INDEX IF EXISTS "companies_profile_id_idx";
+  DROP INDEX IF EXISTS "vacancies_profile_source_url_uq";
   DROP INDEX IF EXISTS "profile_chunks_profile_source_chunk_uq";
   DROP INDEX IF EXISTS "profile_chunks_profile_id_idx";
   DROP INDEX IF EXISTS "vacancies_profile_id_idx";
   DROP INDEX IF EXISTS "cvs_profile_id_idx";
   DROP INDEX IF EXISTS "contacts_profile_id_idx";
+  ALTER TABLE "companies" DROP COLUMN IF EXISTS "profile_id";
   ALTER TABLE "vacancies" DROP COLUMN "profile_id";
   ALTER TABLE "cvs" DROP COLUMN "profile_id";
   ALTER TABLE "contacts" DROP COLUMN "profile_id";

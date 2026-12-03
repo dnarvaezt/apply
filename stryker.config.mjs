@@ -27,6 +27,8 @@ export default {
         "packages/back/claude/cli.ts",
         "packages/back/claude/binary.ts",
         "packages/back/errors.ts",
+        "packages/back/pg-errors.ts",
+        "packages/shared/linkedin-url.ts",
         "packages/back/health/routes.ts",
         "packages/back/vacancies/manual-fields.ts",
         "packages/back/vacancies/platform.ts",

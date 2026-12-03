@@ -1,4 +1,4 @@
-import { DISCARD_REASONS, VACANCY_STATUSES } from "@apply/shared";
+import { DISCARD_REASONS, VACANCY_MODALITIES, VACANCY_STATUSES } from "@apply/shared";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -50,6 +50,7 @@ export const applicationEventType = pgEnum("application_event_type", [
 
 export const eventSource = pgEnum("event_source", ["auto", "manual"]);
 export const vacancyStatus = pgEnum("vacancy_status", [...VACANCY_STATUSES]);
+export const vacancyModality = pgEnum("vacancy_modality", [...VACANCY_MODALITIES]);
 export const discardReason = pgEnum("discard_reason", [...DISCARD_REASONS]);
 export const postedAtPrecision = pgEnum("posted_at_precision", ["exact", "relative", "unknown"]);
 export const outboundEmailStatus = pgEnum("outbound_email_status", [
@@ -80,14 +81,28 @@ export const platforms = pgTable("platforms", {
   createdAt: createdAt(),
 });
 
-export const companies = pgTable("companies", {
-  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-  name: text("name").notNull(),
-  /** Nombre sin mayúsculas, acentos ni puntuación; una sola fila por empresa (REQ-003 de #13). */
-  normalizedName: text("normalized_name").unique(),
-  websiteUrl: text("website_url"),
-  createdAt: createdAt(),
-});
+export const companies = pgTable(
+  "companies",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id),
+    name: text("name").notNull(),
+    /** Nombre sin mayúsculas, acentos ni puntuación; único por perfil (#107). */
+    normalizedName: text("normalized_name").notNull(),
+    websiteUrl: text("website_url"),
+    sector: text("sector"),
+    location: text("location"),
+    notes: text("notes"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("companies_profile_id_idx").on(t.profileId),
+    uniqueIndex("companies_profile_normalized_uq").on(t.profileId, t.normalizedName),
+  ],
+);
 
 export const vacancies = pgTable(
   "vacancies",
@@ -110,6 +125,8 @@ export const vacancies = pgTable(
     description: text("description"),
     location: text("location"),
     seniority: text("seniority"),
+    salary: text("salary"),
+    modality: vacancyModality("modality"),
     language: text("language").notNull().default("es"),
     summary: text("summary").notNull().default(""),
     mustHave: jsonb("must_have").$type<string[]>().notNull().default([]),
@@ -124,12 +141,17 @@ export const vacancies = pgTable(
     /** Estado del proceso (#80); su historial vive en `vacancy_status_changes`. */
     status: vacancyStatus("status").notNull().default("to_apply"),
     discardReason: discardReason("discard_reason"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
     index("vacancies_profile_id_idx").on(t.profileId),
     index("vacancies_platform_id_idx").on(t.platformId),
     index("vacancies_status_idx").on(t.status),
+    index("vacancies_archived_at_idx").on(t.archivedAt),
+    uniqueIndex("vacancies_profile_source_url_uq")
+      .on(t.profileId, t.sourceUrl)
+      .where(sql`${t.sourceUrl} IS NOT NULL AND ${t.archivedAt} IS NULL`),
     check(
       "vacancies_discard_reason",
       sql`(${t.status} = 'discarded') = (${t.discardReason} IS NOT NULL)`,

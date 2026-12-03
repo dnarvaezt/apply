@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { eq, getTableColumns, sql } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { afterAll, beforeEach, describe, expect, inject, it } from "vitest";
+import { isPgUniqueViolation } from "../../pg-errors.ts";
 import {
   applicationEvents,
   applications,
@@ -334,7 +335,10 @@ describe("esquema real contra Postgres + pgvector", () => {
 
   it("AC-009: registra un contacto marcado como inicio de proceso y lo recupera", async () => {
     const pid = await defaultProfileId();
-    const [company] = await db.insert(companies).values({ name: "Acme" }).returning();
+    const [company] = await db
+      .insert(companies)
+      .values({ profileId: pid, name: "Acme", normalizedName: "acme" })
+      .returning();
     const [contact] = await db
       .insert(contacts)
       .values({ profileId: pid, companyId: company?.id, name: "Luis", email: "luis@acme.com" })
@@ -497,7 +501,7 @@ describe("esquema real contra Postgres + pgvector", () => {
       ),
     ).toMatch(/profile_chunks_profile_source_chunk_uq|duplicate key|unique/i);
 
-    // NOT NULL y FK en vacancies, cvs, contacts y profile_chunks.
+    // NOT NULL y FK en vacancies, cvs, contacts, companies y profile_chunks.
     expect(
       await rejection(
         db.execute(
@@ -516,14 +520,165 @@ describe("esquema real contra Postgres + pgvector", () => {
         db.execute(sql`INSERT INTO contacts (profile_id, name) VALUES (999999, 'FK inválida')`),
       ),
     ).toMatch(/foreign key|violates/i);
+    expect(
+      await rejection(
+        db.execute(sql`INSERT INTO companies (name, normalized_name) VALUES ('Sin perfil', 'sin')`),
+      ),
+    ).toMatch(/not-null|null value/i);
+    expect(
+      await rejection(
+        db.execute(
+          sql`INSERT INTO companies (profile_id, name, normalized_name) VALUES (999999, 'FK inválida', 'fk')`,
+        ),
+      ),
+    ).toMatch(/foreign key|violates/i);
 
-    // Tablas globales no tienen profile_id.
+    // Tablas globales no tienen profile_id (companies ya pertenece a un perfil en #107).
     const globalProfileCols = await db.execute(
       sql`SELECT table_name FROM information_schema.columns
           WHERE table_schema = 'public'
-            AND table_name IN ('platforms', 'channels', 'companies', 'gmail_sync_state')
+            AND table_name IN ('platforms', 'channels', 'gmail_sync_state')
             AND column_name = 'profile_id'`,
     );
     expect([...globalProfileCols]).toEqual([]);
+  });
+
+  it("#107 AC-001: companies exige profile_id y normalized_name NOT NULL, guarda metadatos y aísla unicidad por perfil", async () => {
+    const pid = await defaultProfileId();
+    const [other] = await db
+      .insert(profiles)
+      .values({ name: "Secundario", isDefault: false })
+      .returning();
+    if (!other) throw new Error("perfil secundario no creado");
+
+    expect(
+      await rejection(
+        db.execute(sql`INSERT INTO companies (profile_id, name) VALUES (${pid}, 'Sin clave')`),
+      ),
+    ).toMatch(/not-null|null value/i);
+
+    const archivedAt = new Date("2026-04-01T00:00:00Z");
+    const [created] = await db
+      .insert(companies)
+      .values({
+        profileId: pid,
+        name: "Acme",
+        normalizedName: "acme",
+        sector: "Fintech",
+        location: "Bogotá",
+        notes: "Buen equipo",
+        archivedAt,
+      })
+      .returning();
+    expect(created).toMatchObject({
+      profileId: pid,
+      name: "Acme",
+      normalizedName: "acme",
+      sector: "Fintech",
+      location: "Bogotá",
+      notes: "Buen equipo",
+    });
+    expect(created?.archivedAt?.toISOString()).toBe(archivedAt.toISOString());
+
+    // Mismo normalized_name permitido en otro perfil.
+    const [otherCompany] = await db
+      .insert(companies)
+      .values({ profileId: other.id, name: "Acme", normalizedName: "acme" })
+      .returning();
+    expect(otherCompany?.profileId).toBe(other.id);
+
+    // Duplicado en el mismo perfil rechazado por companies_profile_normalized_uq (23505).
+    let caught: unknown;
+    try {
+      await db.insert(companies).values({ profileId: pid, name: "ACME", normalizedName: "acme" });
+    } catch (err) {
+      caught = err;
+    }
+    expect(isPgUniqueViolation(caught, "companies_profile_normalized_uq")).toBe(true);
+  });
+
+  it("#107 AC-002: vacancies persiste salary, modality, archived_at y aplica índice único parcial activo por (profile_id, source_url)", async () => {
+    const pid = await defaultProfileId();
+    const [other] = await db
+      .insert(profiles)
+      .values({ name: "Secundario", isDefault: false })
+      .returning();
+    if (!other) throw new Error("perfil secundario no creado");
+
+    const url = "https://www.linkedin.com/jobs/view/12345/";
+    const active = await newVacancy({
+      profileId: pid,
+      sourceUrl: url,
+      salary: "USD 5000 - 6000",
+      modality: "remote",
+    });
+    expect(active.salary).toBe("USD 5000 - 6000");
+    expect(active.modality).toBe("remote");
+    expect(active.archivedAt).toBeNull();
+
+    // Modalidad inválida rechazada por enum vacancy_modality.
+    expect(
+      await rejection(
+        db.execute(
+          sql`INSERT INTO vacancies (profile_id, platform_id, source, title, modality)
+              VALUES (${pid}, ${await platformId()}, 'manual', 't', 'flexible')`,
+        ),
+      ),
+    ).toMatch(/enum/i);
+
+    // Duplicada activa en el mismo perfil -> rechazada por vacancies_profile_source_url_uq (23505).
+    let caught: unknown;
+    try {
+      await newVacancy({ profileId: pid, sourceUrl: url, modality: "hybrid" });
+    } catch (err) {
+      caught = err;
+    }
+    expect(isPgUniqueViolation(caught, "vacancies_profile_source_url_uq")).toBe(true);
+
+    // Misma URL archivada en el mismo perfil -> permitida.
+    const archived = await newVacancy({
+      profileId: pid,
+      sourceUrl: url,
+      modality: "onsite",
+      archivedAt: new Date("2026-03-01T00:00:00Z"),
+    });
+    expect(archived.archivedAt).toBeInstanceOf(Date);
+
+    // Misma URL activa en otro perfil -> permitida.
+    const otherProfile = await newVacancy({ profileId: other.id, sourceUrl: url });
+    expect(otherProfile.profileId).toBe(other.id);
+
+    // Múltiples NULL en source_url dentro del mismo perfil -> permitidos.
+    const nullA = await newVacancy({ profileId: pid, sourceUrl: null });
+    const nullB = await newVacancy({ profileId: pid, sourceUrl: null });
+    expect(nullA.id).not.toBe(nullB.id);
+  });
+
+  it("#107 AC-003: application_events_append_only permite DELETE solo con SET LOCAL apply.allow_profile_purge = 'on'", async () => {
+    const app = await newApplication((await newVacancy()).id);
+    const [event] = await db
+      .insert(applicationEvents)
+      .values({ applicationId: app.id, type: "applied", occurredAt: new Date(), source: "manual" })
+      .returning();
+    if (!event) throw new Error("evento no creado");
+
+    expect(
+      await rejection(
+        db.transaction(async (tx) => {
+          await tx.execute(sql`SET LOCAL apply.allow_profile_purge = 'on'`);
+          await tx
+            .update(applicationEvents)
+            .set({ notes: "no permitido" })
+            .where(eq(applicationEvents.id, event.id));
+        }),
+      ),
+    ).toMatch(/append-only/i);
+
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL apply.allow_profile_purge = 'on'`);
+      await tx.delete(applicationEvents).where(eq(applicationEvents.id, event.id));
+    });
+
+    expect(await db.select().from(applicationEvents)).toEqual([]);
   });
 });
