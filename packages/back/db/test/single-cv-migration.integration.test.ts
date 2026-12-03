@@ -47,9 +47,10 @@ describe("migración 0010: un único CV por vacante (#76)", () => {
     await iso.db.execute(sql`DROP INDEX "cvs_vacancy_id_uq"`);
     await iso.db.execute(sql`CREATE INDEX "cvs_vacancy_id_idx" ON "cvs" ("vacancy_id")`);
 
+    const defaultProfileId = await resolveDefaultProfileId(iso.db);
     const vacancies = createVacanciesRepository(iso.db);
-    const a = Number((await vacancies.create(newVacancy({ title: "A" }))).id);
-    const b = Number((await vacancies.create(newVacancy({ title: "B" }))).id);
+    const a = Number((await vacancies.create(newVacancy({ title: "A" }), defaultProfileId)).id);
+    const b = Number((await vacancies.create(newVacancy({ title: "B" }), defaultProfileId)).id);
     const oldA = await insertCv(a, "viejo A", "2026-01-01T00:00:00Z");
     const newA = await insertCv(a, "nuevo A", "2026-02-01T00:00:00Z");
     const onlyB = await insertCv(b, "solo B", "2026-01-15T00:00:00Z");

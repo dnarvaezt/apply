@@ -38,14 +38,14 @@ export function contactRoutes({ repo }: ContactRoutesDeps) {
       .post("/vacancies/:id/contacts", async (c) => {
         const body = await parseBody(c, newContactSchema);
         if (typeof body === "string") return c.json({ error: body }, 400);
-        const created = await repo.addToVacancy(c.req.param("id"), body);
+        const created = await repo.addToVacancy(c.req.param("id"), body, c.get("profileId"));
         return created ? c.json(created, 201) : c.json({ error: "Vacante no encontrada" }, 404);
       })
 
       .put("/contacts/:id", async (c) => {
         const body = await parseBody(c, contactSchema);
         if (typeof body === "string") return c.json({ error: body }, 400);
-        const updated = await repo.update(c.req.param("id"), body);
+        const updated = await repo.update(c.req.param("id"), body, c.get("profileId"));
         return updated ? c.json(updated) : c.json(NOT_FOUND, 404);
       })
 
@@ -57,6 +57,7 @@ export function contactRoutes({ repo }: ContactRoutesDeps) {
           c.req.param("id"),
           c.req.param("contactId"),
           body.isProcessStart,
+          c.get("profileId"),
         );
         return linked ? c.json(linked) : c.json(NOT_FOUND, 404);
       })

@@ -45,7 +45,12 @@ afterEach(async () => {
 });
 
 async function start(saveForVacancy: CvsRepository["saveForVacancy"]): Promise<string> {
-  const app = new Hono().basePath("/api").route(
+  const app = new Hono().basePath("/api");
+  app.use("*", async (c, next) => {
+    c.set("profileId", 1);
+    await next();
+  });
+  app.route(
     "/",
     cvRoutes({
       repo: { saveForVacancy } as unknown as CvsRepository,
@@ -85,6 +90,7 @@ describe("POST /cvs/generate con @hono/node-server real", () => {
     expect(body).toContain("event: done");
     expect(saveForVacancy).toHaveBeenCalledWith(
       expect.objectContaining({ markdown: "# Ana\n\n**Dev**\nfin" }),
+      1,
     );
   });
 

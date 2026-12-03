@@ -13,8 +13,8 @@ import type { CvsRepository } from "./repository.ts";
 
 export interface CvRoutesDeps {
   repo: CvsRepository;
-  getVacancy: (id: string) => Promise<Vacancy | null>;
-  retrieve: (vacancy: Vacancy) => Promise<MatchReport>;
+  getVacancy: (id: string, profileId: number) => Promise<Vacancy | null>;
+  retrieve: (vacancy: Vacancy, profileId: number) => Promise<MatchReport>;
   /** Frontera externa: redacta el CV con Claude, por fragmentos de Markdown; `signal` cancela la generación. */
   streamCv: (
     vacancy: Vacancy,
@@ -41,35 +41,37 @@ export function cvRoutes({
   matchReport,
 }: CvRoutesDeps) {
   return new Hono()
-    .get("/cvs", async (c) => c.json(await repo.list()))
+    .get("/cvs", async (c) => c.json(await repo.list(c.get("profileId"))))
 
     .get("/cvs/:id", async (c) => {
-      const cv = await repo.get(c.req.param("id"));
+      const cv = await repo.get(c.req.param("id"), c.get("profileId"));
       return cv ? c.json(cv) : c.json(NOT_FOUND, 404);
     })
 
     .get("/cvs/:id/match", async (c) => {
-      const cv = await repo.get(c.req.param("id"));
+      const profileId = c.get("profileId");
+      const cv = await repo.get(c.req.param("id"), profileId);
       if (!cv) return c.json(NOT_FOUND, 404);
-      const vacancy = cv.vacancyId === null ? null : await getVacancy(cv.vacancyId);
+      const vacancy = cv.vacancyId === null ? null : await getVacancy(cv.vacancyId, profileId);
       if (!vacancy) return c.json({ error: "El CV no tiene vacante con la cual medirlo" }, 404);
       return c.json(await matchReport(cv, vacancy));
     })
 
     .put("/cvs/:id", async (c) => {
       const body = await c.req.json<{ markdown: string; title?: string }>();
-      const updated = await repo.update(c.req.param("id"), body);
+      const updated = await repo.update(c.req.param("id"), body, c.get("profileId"));
       return updated ? c.json(updated) : c.json(NOT_FOUND, 404);
     })
 
     .delete("/cvs/:id", async (c) => {
-      await repo.remove(c.req.param("id"));
+      await repo.remove(c.req.param("id"), c.get("profileId"));
       return c.json({ ok: true });
     })
 
     .post("/cvs/generate", async (c) => {
+      const profileId = c.get("profileId");
       const { vacancyId, instructions } = await c.req.json<GenerateCvRequest>();
-      const vacancy = await getVacancy(vacancyId);
+      const vacancy = await getVacancy(vacancyId, profileId);
       if (!vacancy) return c.json({ error: "Vacante no encontrada" }, 404);
 
       return streamSSE(c, async (stream) => {
@@ -78,7 +80,7 @@ export function cvRoutes({
         stream.onAbort(() => generation.abort());
         try {
           await stream.writeSSE({ event: "status", data: "Recuperando evidencia del perfil…" });
-          const report = await retrieve(vacancy);
+          const report = await retrieve(vacancy, profileId);
           await stream.writeSSE({ event: "match", data: JSON.stringify(report) });
           await stream.writeSSE({ event: "status", data: "Redactando CV con Claude…" });
 
@@ -94,12 +96,15 @@ export function cvRoutes({
           }
           if (generation.signal.aborted) return;
 
-          const doc = await repo.saveForVacancy({
-            vacancyId: vacancy.id,
-            title: `${vacancy.title} — ${vacancy.company}`,
-            markdown: cleanMarkdown(markdown),
-            language: vacancy.language,
-          });
+          const doc = await repo.saveForVacancy(
+            {
+              vacancyId: vacancy.id,
+              title: `${vacancy.title} — ${vacancy.company}`,
+              markdown: cleanMarkdown(markdown),
+              language: vacancy.language,
+            },
+            profileId,
+          );
           await stream.writeSSE({ event: "done", data: JSON.stringify(doc) });
         } catch (err) {
           console.error(err);
@@ -110,7 +115,7 @@ export function cvRoutes({
     })
 
     .get("/cvs/:id/pdf", async (c) => {
-      const cv = await repo.get(c.req.param("id"));
+      const cv = await repo.get(c.req.param("id"), c.get("profileId"));
       if (!cv) return c.json(NOT_FOUND, 404);
       const pdf = await renderPdf(cv.markdown, cv.title);
       const filename = cvPdfFilename(cv.markdown, cv.title);

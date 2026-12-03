@@ -12,6 +12,8 @@ import { createApplicationsRepository } from "../applications/repository.ts";
 import { createCvsRepository } from "../cvs/repository.ts";
 import { createGmailConnection, type GmailConnection } from "../gmail/connection.ts";
 import { createTokenStore } from "../gmail/token-store.ts";
+import { mountProfileMiddleware } from "../profiles/middleware.ts";
+import { createProfilesRepository, resolveDefaultProfileId } from "../profiles/repository.ts";
 import { type FakeGoogle, startFakeGoogle } from "../test/fake-google.ts";
 import { newVacancy } from "../test/fixtures.ts";
 import { createIsolatedDb, type IsolatedDb } from "../test/test-db.ts";
@@ -43,19 +45,22 @@ let google: FakeGoogle;
 let tokenDir: string;
 let gmail: GmailConnection;
 let app: Hono;
+let profileId: number;
 let renderPdf: (markdown: string, title: string) => Promise<Uint8Array>;
 const cvs = () => createCvsRepository(iso.db);
 const applications = () => createApplicationsRepository(iso.db);
 const drafts = () => createEmailDraftsRepository(iso.db);
 
 function appWith(connection: GmailConnection | null) {
-  return new Hono().basePath("/api").route(
+  const hono = new Hono().basePath("/api");
+  mountProfileMiddleware(hono, createProfilesRepository(iso.db));
+  return hono.route(
     "/",
     emailSendRoutes({
       sender: createEmailSender({
         repo: drafts(),
         gmail: connection,
-        getCv: (id) => cvs().get(id),
+        getCv: (id, pid) => cvs().get(id, pid),
         renderPdf: (markdown, title) => renderPdf(markdown, title),
       }),
     }),
@@ -64,6 +69,7 @@ function appWith(connection: GmailConnection | null) {
 
 beforeAll(async () => {
   iso = await createIsolatedDb();
+  profileId = await resolveDefaultProfileId(iso.db);
 });
 
 afterAll(async () => {
@@ -111,20 +117,26 @@ const send = (id: string, body: unknown = { confirmed: true }) =>
   post(`/email-drafts/${id}/send`, body);
 
 async function draftFor(to: string | null = "talento@example.com") {
-  const vacancy = await createVacanciesRepository(iso.db).create(newVacancy());
-  const cv = await cvs().create({
-    vacancyId: vacancy.id,
-    title: "Backend",
-    markdown: "# Ana Pérez\n\nIngeniera backend.",
-    language: "es",
-  });
-  const draft = await drafts().replaceForCv({
-    cvId: cv.id,
-    to,
-    subject: "Postulación: Ingeniera Backend",
-    body: `Hola Laura,\n\n${SECRET_BODY}`,
-    language: "es",
-  });
+  const vacancy = await createVacanciesRepository(iso.db).create(newVacancy(), profileId);
+  const cv = await cvs().create(
+    {
+      vacancyId: vacancy.id,
+      title: "Backend",
+      markdown: "# Ana Pérez\n\nIngeniera backend.",
+      language: "es",
+    },
+    profileId,
+  );
+  const draft = await drafts().replaceForCv(
+    {
+      cvId: cv.id,
+      to,
+      subject: "Postulación: Ingeniera Backend",
+      body: `Hola Laura,\n\n${SECRET_BODY}`,
+      language: "es",
+    },
+    profileId,
+  );
   return { vacancy, cv, draft };
 }
 
@@ -229,7 +241,7 @@ describe("POST /email-drafts/:id/send", () => {
     expect(raw).toMatch(/^To: talento@example\.com\r$/m);
 
     expect(sent.applicationId).not.toBeNull();
-    const timeline = await applications().timeline(sent.applicationId ?? "");
+    const timeline = await applications().timeline(sent.applicationId ?? "", profileId);
     expect(timeline?.application).toMatchObject({
       vacancyId: vacancy.id,
       cvId: cv.id,
@@ -253,7 +265,7 @@ describe("POST /email-drafts/:id/send", () => {
     expect(again.status).toBe(200);
     expect(await json(again)).toEqual(first);
     expect(google.sent).toHaveLength(1);
-    expect(await applications().list()).toHaveLength(1);
+    expect(await applications().list(profileId)).toHaveLength(1);
   });
 
   it("dos envíos simultáneos mandan un solo correo", async () => {
@@ -261,14 +273,14 @@ describe("POST /email-drafts/:id/send", () => {
     await Promise.all([send(draft.id), send(draft.id)]);
     expect(google.sent).toHaveLength(1);
     expect((await row(draft.id))?.status).toBe("sent");
-    expect(await applications().list()).toHaveLength(1);
+    expect(await applications().list(profileId)).toHaveLength(1);
   });
 
   it("un correo enviado ya no se puede editar", async () => {
     const { draft } = await draftFor();
     await send(draft.id);
     await expect(
-      drafts().update(draft.id, { to: "otro@example.com", subject: "x", body: "y" }),
+      drafts().update(draft.id, { to: "otro@example.com", subject: "x", body: "y" }, profileId),
     ).rejects.toThrow(/ya no es un borrador/);
   });
 });
@@ -289,7 +301,7 @@ describe("envío ambiguo y dedupe (AC-005)", () => {
     expect(google.sent).toHaveLength(1);
     expect(google.searches).toEqual([`rfc822msgid:${google.sent[0]?.messageId?.slice(1, -1)}`]);
     expect(await row(draft.id)).toMatchObject({ gmailId: "fake-msg-1", threadId: "fake-thread-1" });
-    expect(await applications().list()).toHaveLength(1);
+    expect(await applications().list(profileId)).toHaveLength(1);
   });
 
   it("si el dedupe no lo encuentra, no reenvía y pide confirmación humana", async () => {
@@ -336,7 +348,7 @@ describe("envío ambiguo y dedupe (AC-005)", () => {
     const resolved = await json(res);
     expect(resolved).toMatchObject({ status: "sent", sentAt: expect.any(String) });
     expect(await row(draft.id)).toMatchObject({ gmailId: null, threadId: null });
-    const timeline = await applications().timeline(resolved.applicationId ?? "");
+    const timeline = await applications().timeline(resolved.applicationId ?? "", profileId);
     expect(timeline?.events).toEqual([
       expect.objectContaining({ type: "applied", channel: "email", gmailMessageId: null }),
     ]);
@@ -363,7 +375,7 @@ describe("fallos de Gmail", () => {
     expect(await row(draft.id)).toMatchObject({ status: "draft", gmailId: null, sentAt: null });
     expect(await gmail.status()).toMatchObject({ state: "reauth_required" });
     expect(google.sent).toEqual([]);
-    expect(await applications().list()).toEqual([]);
+    expect(await applications().list(profileId)).toEqual([]);
   });
 
   it("un rechazo de Gmail deja failed, responde 502 y no escribe el cuerpo ni tokens en los logs", async () => {
@@ -374,7 +386,7 @@ describe("fallos de Gmail", () => {
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: expect.stringContaining("Gmail rechazó") });
     expect((await row(draft.id))?.status).toBe("failed");
-    expect(await applications().list()).toEqual([]);
+    expect(await applications().list(profileId)).toEqual([]);
 
     const logged = JSON.stringify(logs.mock.calls);
     expect(logs).toHaveBeenCalled();
@@ -389,11 +401,15 @@ describe("fallos de Gmail", () => {
     expect((await send(draft.id)).status).toBe(502);
     const rejected = await row(draft.id);
 
-    const fixed = await drafts().update(draft.id, {
-      to: "laura@example.com",
-      subject: draft.subject,
-      body: draft.body,
-    });
+    const fixed = await drafts().update(
+      draft.id,
+      {
+        to: "laura@example.com",
+        subject: draft.subject,
+        body: draft.body,
+      },
+      profileId,
+    );
     expect(fixed).toMatchObject({ status: "draft", to: "laura@example.com" });
 
     google.sendMode = "ok";

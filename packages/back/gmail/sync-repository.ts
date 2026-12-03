@@ -1,5 +1,12 @@
 import { and, desc, eq, gte, inArray, isNotNull, max } from "drizzle-orm";
-import { applications, contacts, gmailSyncState, outboundEmails, vacancyContacts } from "#db";
+import {
+  applications,
+  contacts,
+  gmailSyncState,
+  outboundEmails,
+  vacancies,
+  vacancyContacts,
+} from "#db";
 import type { Db } from "../db.ts";
 import { formatId } from "../ids.ts";
 
@@ -12,6 +19,7 @@ export interface KnownContact {
 /** Correo enviado cuyo hilo y contactos revisa la detección (#22). */
 export interface SentApplicationEmail {
   applicationId: string;
+  profileId: number;
   threadId: string | null;
   sentAt: Date;
   contacts: KnownContact[];
@@ -41,15 +49,18 @@ export function createSyncRepository(db: Db) {
   }
 
   return {
-    /** Correos enviados desde `since`, los más recientes primero, con sus contactos con email. */
+    /** Correos enviados desde `since`, los más recientes primero, con su perfil y contactos con email. */
     async sentSince(since: Date): Promise<SentApplicationEmail[]> {
       const rows = await db
         .select({
-          applicationId: outboundEmails.applicationId,
+          applicationId: applications.id,
+          profileId: vacancies.profileId,
           threadId: outboundEmails.threadId,
           sentAt: outboundEmails.sentAt,
         })
         .from(outboundEmails)
+        .innerJoin(applications, eq(applications.id, outboundEmails.applicationId))
+        .innerJoin(vacancies, eq(vacancies.id, applications.vacancyId))
         .where(
           and(
             eq(outboundEmails.status, "sent"),
@@ -58,12 +69,13 @@ export function createSyncRepository(db: Db) {
           ),
         )
         .orderBy(desc(outboundEmails.sentAt));
-      const sent = rows.flatMap(({ applicationId, threadId, sentAt }) =>
-        applicationId !== null && sentAt !== null ? [{ applicationId, threadId, sentAt }] : [],
+      const sent = rows.flatMap(({ applicationId, profileId, threadId, sentAt }) =>
+        sentAt !== null ? [{ applicationId, profileId, threadId, sentAt }] : [],
       );
       const known = await contactsOf(sent.map((s) => s.applicationId));
       return sent.map((s) => ({
         applicationId: formatId(s.applicationId),
+        profileId: s.profileId,
         threadId: s.threadId,
         sentAt: s.sentAt,
         contacts: known.get(s.applicationId) ?? [],

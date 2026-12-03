@@ -150,15 +150,15 @@ app.route(
     extract: extractVacancy,
     extractFromImage: extractVacancyFromImage,
     extractFromWeb: extractVacancyFromWeb,
-    retrieve: retrieveForVacancy,
+    retrieve: (vacancy, profileId) => retrieveForVacancy(vacancy, profileId),
   }),
 );
 app.route(
   "/",
   cvRoutes({
     repo: cvsRepo,
-    getVacancy: (id) => vacanciesRepo.get(id),
-    retrieve: retrieveForVacancy,
+    getVacancy: (id, profileId) => vacanciesRepo.get(id, profileId),
+    retrieve: (vacancy, profileId) => retrieveForVacancy(vacancy, profileId),
     streamCv,
     cleanMarkdown,
     renderPdf: markdownToPdf,
@@ -177,8 +177,8 @@ app.route(
   "/",
   emailDraftRoutes({
     repo: createEmailDraftsRepository(db),
-    getCv: (id) => cvsRepo.get(id),
-    getVacancy: (id) => vacanciesRepo.get(id),
+    getCv: (id, profileId) => cvsRepo.get(id, profileId),
+    getVacancy: (id, profileId) => vacanciesRepo.get(id, profileId),
     draft: (input) => draftApplicationEmail(input),
   }),
 );
@@ -188,7 +188,7 @@ app.route(
     sender: createEmailSender({
       repo: createEmailDraftsRepository(db),
       gmail,
-      getCv: (id) => cvsRepo.get(id),
+      getCv: (id, profileId) => cvsRepo.get(id, profileId),
       renderPdf: markdownToPdf,
     }),
   }),

@@ -14,25 +14,32 @@ const CONTACT_EVENT_TYPES: ApplicationEventType[] = [
 ];
 
 export function createMetricsRepository(db: Db) {
-  async function appliedCount(): Promise<number> {
+  async function appliedCount(profileId: number): Promise<number> {
     const [row] = await db
       .select({ value: countDistinct(applicationEvents.applicationId) })
       .from(applicationEvents)
-      .where(eq(applicationEvents.type, "applied"));
+      .innerJoin(applications, eq(applications.id, applicationEvents.applicationId))
+      .innerJoin(vacancies, eq(vacancies.id, applications.vacancyId))
+      .where(and(eq(applicationEvents.type, "applied"), eq(vacancies.profileId, profileId)));
     return row?.value ?? 0;
   }
 
-  async function companiesContacted(): Promise<number> {
+  async function companiesContacted(profileId: number): Promise<number> {
     const [row] = await db
       .select({ value: countDistinct(vacancies.companyId) })
       .from(applicationEvents)
       .innerJoin(applications, eq(applications.id, applicationEvents.applicationId))
       .innerJoin(vacancies, eq(vacancies.id, applications.vacancyId))
-      .where(inArray(applicationEvents.type, CONTACT_EVENT_TYPES));
+      .where(
+        and(
+          inArray(applicationEvents.type, CONTACT_EVENT_TYPES),
+          eq(vacancies.profileId, profileId),
+        ),
+      );
     return row?.value ?? 0;
   }
 
-  async function classified(definition: ClassifiedDefinition): Promise<number> {
+  async function classified(profileId: number, definition: ClassifiedDefinition): Promise<number> {
     const reached = db
       .select({ one: sql`1` })
       .from(applicationEvents)
@@ -54,19 +61,33 @@ export function createMetricsRepository(db: Db) {
     const [row] = await db
       .select({ value: count() })
       .from(applications)
+      .innerJoin(vacancies, eq(vacancies.id, applications.vacancyId))
       .where(
-        or(exists(reached), definition.processStartContact ? exists(startedByContact) : undefined),
+        and(
+          eq(vacancies.profileId, profileId),
+          or(
+            exists(reached),
+            definition.processStartContact ? exists(startedByContact) : undefined,
+          ),
+        ),
       );
     return row?.value ?? 0;
   }
 
-  async function contactOrigin(): Promise<ContactOrigin[]> {
+  async function contactOrigin(profileId: number): Promise<ContactOrigin[]> {
     const firstContact = db
       .selectDistinctOn([applicationEvents.applicationId], {
         channelId: applicationEvents.channelId,
       })
       .from(applicationEvents)
-      .where(inArray(applicationEvents.type, CONTACT_EVENT_TYPES))
+      .innerJoin(applications, eq(applications.id, applicationEvents.applicationId))
+      .innerJoin(vacancies, eq(vacancies.id, applications.vacancyId))
+      .where(
+        and(
+          inArray(applicationEvents.type, CONTACT_EVENT_TYPES),
+          eq(vacancies.profileId, profileId),
+        ),
+      )
       .orderBy(applicationEvents.applicationId, applicationEvents.occurredAt, applicationEvents.id)
       .as("first_contact");
     return db
@@ -77,7 +98,7 @@ export function createMetricsRepository(db: Db) {
       .orderBy(desc(count()), asc(channels.slug));
   }
 
-  async function byStatus() {
+  async function byStatus(profileId: number) {
     const active = inArray(applications.status, activeStatusesFrom("applied"));
     const advanced = inArray(applications.status, activeStatusesFrom("contacted"));
     const [row] = await db
@@ -86,19 +107,24 @@ export function createMetricsRepository(db: Db) {
         closed: sql<number>`count(*) filter (where not ${active})`.mapWith(Number),
         activeProcesses: sql<number>`count(*) filter (where ${advanced})`.mapWith(Number),
       })
-      .from(applications);
+      .from(applications)
+      .innerJoin(vacancies, eq(vacancies.id, applications.vacancyId))
+      .where(eq(vacancies.profileId, profileId));
     return row ?? { open: 0, closed: 0, activeProcesses: 0 };
   }
 
   return {
-    /** Métricas de seguimiento desde la base, sin contadores aparte (REQ-007). */
-    async tracking(definition: ClassifiedDefinition = CLASSIFIED): Promise<TrackingMetrics> {
+    /** Métricas de seguimiento desde la base, aisladas por perfil, sin contadores aparte (REQ-007). */
+    async tracking(
+      profileId: number,
+      definition: ClassifiedDefinition = CLASSIFIED,
+    ): Promise<TrackingMetrics> {
       const [applied, companies, classifiedCount, origin, status] = await Promise.all([
-        appliedCount(),
-        companiesContacted(),
-        classified(definition),
-        contactOrigin(),
-        byStatus(),
+        appliedCount(profileId),
+        companiesContacted(profileId),
+        classified(profileId, definition),
+        contactOrigin(profileId),
+        byStatus(profileId),
       ]);
       return {
         applications: applied,

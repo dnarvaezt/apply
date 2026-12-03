@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { matchReports } from "#db";
 import { createCvsRepository } from "../cvs/repository.ts";
+import { resolveDefaultProfileId } from "../profiles/repository.ts";
 import { EMBED_MODEL, embed } from "../rag/embed.ts";
 import { newVacancy } from "../test/fixtures.ts";
 import { createIsolatedDb, type IsolatedDb } from "../test/test-db.ts";
@@ -13,6 +14,7 @@ import { createCvMatcher } from "./service.ts";
 
 let iso: IsolatedDb;
 let embedCalls: number;
+let profileId: number;
 
 function deps() {
   return {
@@ -31,18 +33,22 @@ function deps() {
 
 async function labeledPair() {
   const { cvs, vacancies, reportFor } = deps();
-  const vacancy = await vacancies.create(newVacancy(LABELED_VACANCY));
-  const cv = await cvs.create({
-    vacancyId: vacancy.id,
-    title: "CV etiquetado",
-    markdown: LABELED_CV,
-    language: "es",
-  });
+  const vacancy = await vacancies.create(newVacancy(LABELED_VACANCY), profileId);
+  const cv = await cvs.create(
+    {
+      vacancyId: vacancy.id,
+      title: "CV etiquetado",
+      markdown: LABELED_CV,
+      language: "es",
+    },
+    profileId,
+  );
   return { cvs, vacancy, cv, reportFor };
 }
 
 beforeAll(async () => {
   iso = await createIsolatedDb();
+  profileId = await resolveDefaultProfileId(iso.db);
   await embed(["calentamiento"], "passage");
 });
 
@@ -123,9 +129,13 @@ describe("informe de match del CV contra su vacante", () => {
   it("editar el CV produce un informe nuevo con su contenido", async () => {
     const { cvs, vacancy, cv, reportFor } = await labeledPair();
     await reportFor(cv, vacancy);
-    const edited = await cvs.update(cv.id, {
-      markdown: `${LABELED_CV}\n## Herramientas\n\nKubernetes y Java.\n`,
-    });
+    const edited = await cvs.update(
+      cv.id,
+      {
+        markdown: `${LABELED_CV}\n## Herramientas\n\nKubernetes y Java.\n`,
+      },
+      profileId,
+    );
     if (!edited) throw new Error("el CV debía existir");
 
     const report = await reportFor(edited, vacancy);
@@ -135,13 +145,16 @@ describe("informe de match del CV contra su vacante", () => {
 
   it("un CV sin texto mide todo débil, sin embeber fragmentos", async () => {
     const { cvs, vacancies, reportFor } = deps();
-    const vacancy = await vacancies.create(newVacancy(LABELED_VACANCY));
-    const cv = await cvs.create({
-      vacancyId: vacancy.id,
-      title: "vacío",
-      markdown: "",
-      language: "es",
-    });
+    const vacancy = await vacancies.create(newVacancy(LABELED_VACANCY), profileId);
+    const cv = await cvs.create(
+      {
+        vacancyId: vacancy.id,
+        title: "vacío",
+        markdown: "",
+        language: "es",
+      },
+      profileId,
+    );
 
     const report = await reportFor(cv, vacancy);
     expect(report.requirements.every((r) => r.level === "débil")).toBe(true);

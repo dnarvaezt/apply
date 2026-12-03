@@ -33,7 +33,7 @@ export function processRoutes({ repo }: ProcessRoutesDeps) {
     new Hono()
       /** Estado, historial y contactos de la vacante (#80). */
       .get("/vacancies/:id/process", async (c) => {
-        const process = await repo.get(c.req.param("id"));
+        const process = await repo.get(c.req.param("id"), c.get("profileId"));
         return process ? c.json(process) : c.json(NOT_FOUND, 404);
       })
 
@@ -42,7 +42,7 @@ export function processRoutes({ repo }: ProcessRoutesDeps) {
         const parsed = moveSchema.safeParse(await c.req.json().catch(() => undefined));
         if (!parsed.success) return c.json({ error: z.prettifyError(parsed.error) }, 400);
         try {
-          const process = await repo.move(c.req.param("id"), parsed.data);
+          const process = await repo.move(c.req.param("id"), parsed.data, c.get("profileId"));
           return process ? c.json(process, 201) : c.json(NOT_FOUND, 404);
         } catch (err) {
           if (err instanceof InvalidMoveError) return c.json({ error: err.message }, 400);

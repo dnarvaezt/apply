@@ -9,7 +9,7 @@ import type {
   EventSource,
   VacancyStatus,
 } from "@apply/shared";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, exists, sql } from "drizzle-orm";
 import { applicationEvents, applications, channels, cvs, vacancies } from "#db";
 import { isLinked, listVacancyContacts } from "../contacts/repository.ts";
 import type { Executor } from "../db.ts";
@@ -116,10 +116,11 @@ async function eventContactId(
   tx: Executor,
   vacancyId: number,
   raw: string | null | undefined,
+  profileId: number,
 ): Promise<number | null> {
   if (!raw) return null;
   const id = parseId(raw);
-  if (id === null || !(await isLinked(tx, vacancyId, id))) {
+  if (id === null || !(await isLinked(tx, vacancyId, id, profileId))) {
     throw new InvalidEventError("El contacto no está vinculado a la vacante");
   }
   return id;
@@ -143,6 +144,7 @@ async function recordEvent(
   tx: Executor,
   applicationId: number,
   input: NewEvent,
+  profileId: number,
 ): Promise<AddEventResult | null> {
   if (!canRecord(input)) {
     throw new InvalidEventError("Un evento reopened solo se acepta con source = manual");
@@ -150,7 +152,19 @@ async function recordEvent(
   const [current] = await tx
     .select()
     .from(applications)
-    .where(eq(applications.id, applicationId))
+    .where(
+      and(
+        eq(applications.id, applicationId),
+        exists(
+          tx
+            .select({ one: sql`1` })
+            .from(vacancies)
+            .where(
+              and(eq(vacancies.id, applications.vacancyId), eq(vacancies.profileId, profileId)),
+            ),
+        ),
+      ),
+    )
     .for("update");
   if (!current) return null;
 
@@ -163,7 +177,7 @@ async function recordEvent(
       occurredAt,
       channelId: await channelId(tx, input.channel),
       source: input.source,
-      contactId: await eventContactId(tx, current.vacancyId, input.contactId),
+      contactId: await eventContactId(tx, current.vacancyId, input.contactId, profileId),
       notes: input.notes ?? null,
       gmailMessageId: input.gmailMessageId ?? null,
     })
@@ -195,10 +209,16 @@ async function recordEvent(
 
   const target = AUTO_ADVANCE[input.type];
   if (input.source === "auto" && target) {
-    await advanceVacancy(tx, current.vacancyId, target, {
-      channel: input.channel ?? null,
-      occurredAt,
-    });
+    await advanceVacancy(
+      tx,
+      current.vacancyId,
+      target,
+      {
+        channel: input.channel ?? null,
+        occurredAt,
+      },
+      profileId,
+    );
   }
 
   const event = await findEvent(tx, eq(applicationEvents.id, inserted.id));
@@ -207,8 +227,8 @@ async function recordEvent(
 
 export function createApplicationsRepository(db: Executor) {
   return {
-    /** `null` si la vacante no existe. Crea la postulación con su evento `applied` (REQ-002). */
-    async create(input: NewApplication): Promise<Application | null> {
+    /** `null` si la vacante no existe en el perfil. Crea la postulación con su evento `applied` (REQ-002). */
+    async create(input: NewApplication, profileId: number): Promise<Application | null> {
       const vid = parseId(input.vacancyId);
       if (vid === null) return null;
       const cvId = input.cvId ? parseId(input.cvId) : null;
@@ -218,10 +238,13 @@ export function createApplicationsRepository(db: Executor) {
         const [vacancy] = await tx
           .select({ id: vacancies.id })
           .from(vacancies)
-          .where(eq(vacancies.id, vid));
+          .where(and(eq(vacancies.id, vid), eq(vacancies.profileId, profileId)));
         if (!vacancy) return null;
         if (cvId !== null) {
-          const [cv] = await tx.select({ id: cvs.id }).from(cvs).where(eq(cvs.id, cvId));
+          const [cv] = await tx
+            .select({ id: cvs.id })
+            .from(cvs)
+            .where(and(eq(cvs.id, cvId), eq(cvs.profileId, profileId)));
           if (!cv) throw new InvalidEventError("CV no encontrado");
         }
 
@@ -231,47 +254,57 @@ export function createApplicationsRepository(db: Executor) {
           .returning({ id: applications.id });
         if (!row) throw new Error("No se pudo guardar la postulación");
 
-        const result = await recordEvent(tx, row.id, {
-          type: "applied",
-          occurredAt: input.appliedAt,
-          channel: input.channel,
-          source: input.source,
-          notes: input.notes,
-          gmailMessageId: input.gmailMessageId,
-        });
+        const result = await recordEvent(
+          tx,
+          row.id,
+          {
+            type: "applied",
+            occurredAt: input.appliedAt,
+            channel: input.channel,
+            source: input.source,
+            notes: input.notes,
+            gmailMessageId: input.gmailMessageId,
+          },
+          profileId,
+        );
         if (!result) throw new Error("No se pudo registrar el evento applied");
         return result.application;
       });
     },
 
-    /** `null` si la postulación no existe. */
-    async addEvent(id: string, input: NewEvent): Promise<AddEventResult | null> {
+    /** `null` si la postulación no existe en el perfil. */
+    async addEvent(id: string, input: NewEvent, profileId: number): Promise<AddEventResult | null> {
       const numeric = parseId(id);
       if (numeric === null) return null;
-      return db.transaction((tx) => recordEvent(tx, numeric, input));
+      return db.transaction((tx) => recordEvent(tx, numeric, input, profileId));
     },
 
-    async get(id: string): Promise<Application | null> {
+    async get(id: string, profileId: number): Promise<Application | null> {
       const numeric = parseId(id);
       if (numeric === null) return null;
-      const [row] = await db.select().from(applications).where(eq(applications.id, numeric));
-      return row ? toApplication(row) : null;
+      const [row] = await db
+        .select({ application: applications })
+        .from(applications)
+        .innerJoin(vacancies, eq(vacancies.id, applications.vacancyId))
+        .where(and(eq(applications.id, numeric), eq(vacancies.profileId, profileId)));
+      return row ? toApplication(row.application) : null;
     },
 
     /** Las actualizadas más recientemente primero; opcionalmente, solo las de una vacante. */
-    async list(filter: { vacancyId?: string } = {}): Promise<Application[]> {
-      let where: ReturnType<typeof eq> | undefined;
+    async list(profileId: number, filter: { vacancyId?: string } = {}): Promise<Application[]> {
+      const conditions = [eq(vacancies.profileId, profileId)];
       if (filter.vacancyId !== undefined) {
         const vid = parseId(filter.vacancyId);
         if (vid === null) return [];
-        where = eq(applications.vacancyId, vid);
+        conditions.push(eq(applications.vacancyId, vid));
       }
       const rows = await db
-        .select()
+        .select({ application: applications })
         .from(applications)
-        .where(where)
+        .innerJoin(vacancies, eq(vacancies.id, applications.vacancyId))
+        .where(and(...conditions))
         .orderBy(desc(applications.updatedAt), desc(applications.id));
-      return rows.map(toApplication);
+      return rows.map((r) => toApplication(r.application));
     },
 
     /** Canales de contacto de la tabla `channels`, por nombre. */
@@ -282,9 +315,9 @@ export function createApplicationsRepository(db: Executor) {
         .orderBy(asc(channels.name));
     },
 
-    /** Postulación, sus eventos en orden cronológico y sus contactos; `null` si no existe. */
-    async timeline(id: string): Promise<ApplicationTimeline | null> {
-      const application = await this.get(id);
+    /** Postulación, sus eventos en orden cronológico y sus contactos; `null` si no existe en el perfil. */
+    async timeline(id: string, profileId: number): Promise<ApplicationTimeline | null> {
+      const application = await this.get(id, profileId);
       if (!application) return null;
       const rows = await db
         .select(eventColumns)
@@ -292,7 +325,7 @@ export function createApplicationsRepository(db: Executor) {
         .leftJoin(channels, eq(channels.id, applicationEvents.channelId))
         .where(eq(applicationEvents.applicationId, Number(application.id)))
         .orderBy(asc(applicationEvents.occurredAt), asc(applicationEvents.id));
-      const contacts = await listVacancyContacts(db, Number(application.vacancyId));
+      const contacts = await listVacancyContacts(db, Number(application.vacancyId), profileId);
       return { application, events: rows.map(toEvent), contacts };
     },
   };

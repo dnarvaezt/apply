@@ -6,6 +6,8 @@ import { z } from "zod";
 import { outboundEmails } from "#db";
 import { createCvsRepository } from "../cvs/repository.ts";
 import { draftApplicationEmail } from "../llm.ts";
+import { mountProfileMiddleware } from "../profiles/middleware.ts";
+import { createProfilesRepository, resolveDefaultProfileId } from "../profiles/repository.ts";
 import { useFakeClaude } from "../test/fake-claude.ts";
 import { newVacancy } from "../test/fixtures.ts";
 import { createIsolatedDb, type IsolatedDb } from "../test/test-db.ts";
@@ -38,6 +40,7 @@ let iso: IsolatedDb;
 let app: Hono;
 let cvs: ReturnType<typeof createCvsRepository>;
 let vacancies: ReturnType<typeof createVacanciesRepository>;
+let profileId: number;
 /** Binario `claude` falso de la prueba en curso (frontera externa, D9). */
 let llm!: ReturnType<typeof useFakeClaude>;
 function useLlm(email: unknown) {
@@ -47,14 +50,17 @@ function useLlm(email: unknown) {
 
 beforeAll(async () => {
   iso = await createIsolatedDb();
+  profileId = await resolveDefaultProfileId(iso.db);
   cvs = createCvsRepository(iso.db);
   vacancies = createVacanciesRepository(iso.db);
-  app = new Hono().basePath("/api").route(
+  app = new Hono().basePath("/api");
+  mountProfileMiddleware(app, createProfilesRepository(iso.db));
+  app.route(
     "/",
     emailDraftRoutes({
       repo: createEmailDraftsRepository(iso.db),
-      getCv: (id) => cvs.get(id),
-      getVacancy: (id) => vacancies.get(id),
+      getCv: (id, pid) => cvs.get(id, pid),
+      getVacancy: (id, pid) => vacancies.get(id, pid),
       draft: (input) => draftApplicationEmail(input),
     }),
   );
@@ -85,13 +91,17 @@ const rows = () => iso.db.select().from(outboundEmails);
 async function englishCv(rawText = "Backend role. Apply at jobs@acme.com") {
   const vacancy = await vacancies.create(
     newVacancy({ language: "en", posterName: "Jane Doe", rawText }),
+    profileId,
   );
-  return cvs.create({
-    vacancyId: vacancy.id,
-    title: "CV",
-    markdown: "# Ana Pérez\n\nTypeScript engineer.",
-    language: "en",
-  });
+  return cvs.create(
+    {
+      vacancyId: vacancy.id,
+      title: "CV",
+      markdown: "# Ana Pérez\n\nTypeScript engineer.",
+      language: "en",
+    },
+    profileId,
+  );
 }
 
 async function generate(cvId: string, body: unknown = {}): Promise<EmailDraft> {
@@ -156,12 +166,15 @@ describe("generar el borrador del correo", () => {
 
   it("CV inexistente, CV sin vacante o cuerpo que no es JSON válido", async () => {
     expect((await call("POST", "/cvs/999/email-draft", {})).status).toBe(404);
-    const orphan = await cvs.create({
-      vacancyId: null,
-      title: "x",
-      markdown: "# x",
-      language: "es",
-    });
+    const orphan = await cvs.create(
+      {
+        vacancyId: null,
+        title: "x",
+        markdown: "# x",
+        language: "es",
+      },
+      profileId,
+    );
     expect((await call("POST", `/cvs/${orphan.id}/email-draft`, {})).status).toBe(404);
     const cv = await englishCv();
     expect((await call("POST", `/cvs/${cv.id}/email-draft`, { to: 42 })).status).toBe(400);

@@ -53,34 +53,50 @@ async function deleteCv(tx: Executor, id: number): Promise<void> {
 export function createCvsRepository(db: Db) {
   return {
     /** Los editados más recientemente primero. */
-    async list(): Promise<CvMeta[]> {
-      const rows = await db.select(meta).from(cvs).orderBy(desc(cvs.updatedAt), desc(cvs.id));
+    async list(profileId: number): Promise<CvMeta[]> {
+      const rows = await db
+        .select(meta)
+        .from(cvs)
+        .where(eq(cvs.profileId, profileId))
+        .orderBy(desc(cvs.updatedAt), desc(cvs.id));
       return rows.map(toMeta);
     },
 
-    async get(id: string): Promise<CvDoc | null> {
+    async get(id: string, profileId: number): Promise<CvDoc | null> {
       const numeric = parseId(id);
       if (numeric === null) return null;
       const [row] = await db
         .select({ ...meta, markdown: cvs.content })
         .from(cvs)
-        .where(eq(cvs.id, numeric));
+        .where(and(eq(cvs.id, numeric), eq(cvs.profileId, profileId)));
       return row ? { ...toMeta(row), markdown: row.markdown } : null;
     },
 
-    async create(input: NewCv): Promise<CvDoc> {
+    async create(input: NewCv, profileId: number): Promise<CvDoc> {
       const vacancyId = input.vacancyId === null ? null : parseId(input.vacancyId);
-      const profileId = await resolveDefaultProfileId(db);
-      const [row] = await db
-        .insert(cvs)
-        .values({
-          profileId,
-          vacancyId,
-          title: input.title,
-          content: input.markdown,
-          language: input.language,
-        })
-        .returning({ ...meta, markdown: cvs.content });
+      if (input.vacancyId !== null && vacancyId === null) {
+        throw new Error(`Id de vacante inválido: ${input.vacancyId}`);
+      }
+      const row = await db.transaction(async (tx) => {
+        if (vacancyId !== null) {
+          const [vacancy] = await tx
+            .select({ id: vacancies.id })
+            .from(vacancies)
+            .where(and(eq(vacancies.id, vacancyId), eq(vacancies.profileId, profileId)));
+          if (!vacancy) throw new Error("Vacante no encontrada");
+        }
+        const [inserted] = await tx
+          .insert(cvs)
+          .values({
+            profileId,
+            vacancyId,
+            title: input.title,
+            content: input.markdown,
+            language: input.language,
+          })
+          .returning({ ...meta, markdown: cvs.content });
+        return inserted;
+      });
       if (!row) throw new Error("No se pudo guardar el CV");
       return { ...toMeta(row), markdown: row.markdown };
     },
@@ -89,16 +105,20 @@ export function createCvsRepository(db: Db) {
      * El CV de la vacante (#76): regenerar elimina el CV actual, con su mensaje de correo, y crea
      * uno nuevo en la misma transacción, así la vacante nunca queda con dos CVs ni sin ninguno.
      */
-    async saveForVacancy(input: NewCv & { vacancyId: string }): Promise<CvDoc> {
+    async saveForVacancy(input: NewCv & { vacancyId: string }, profileId: number): Promise<CvDoc> {
       const vacancyId = parseId(input.vacancyId);
       if (vacancyId === null) throw new Error(`Id de vacante inválido: ${input.vacancyId}`);
       const row = await db.transaction(async (tx) => {
+        const [vacancy] = await tx
+          .select({ id: vacancies.id })
+          .from(vacancies)
+          .where(and(eq(vacancies.id, vacancyId), eq(vacancies.profileId, profileId)));
+        if (!vacancy) throw new Error("Vacante no encontrada");
         const current = await tx
           .select({ id: cvs.id })
           .from(cvs)
-          .where(eq(cvs.vacancyId, vacancyId));
+          .where(and(eq(cvs.vacancyId, vacancyId), eq(cvs.profileId, profileId)));
         for (const { id } of current) await deleteCv(tx, id);
-        const profileId = await resolveDefaultProfileId(tx);
         const [inserted] = await tx
           .insert(cvs)
           .values({
@@ -153,8 +173,12 @@ export function createCvsRepository(db: Db) {
       return rows.length > 0 ? "imported" : "skipped";
     },
 
-    /** `null` si el CV no existe. Un título vacío conserva el actual. */
-    async update(id: string, changes: { markdown: string; title?: string }): Promise<CvDoc | null> {
+    /** `null` si el CV no existe en el perfil. Un título vacío conserva el actual. */
+    async update(
+      id: string,
+      changes: { markdown: string; title?: string },
+      profileId: number,
+    ): Promise<CvDoc | null> {
       const numeric = parseId(id);
       if (numeric === null) return null;
       const title = changes.title?.trim();
@@ -165,16 +189,24 @@ export function createCvsRepository(db: Db) {
           ...(title ? { title } : {}),
           updatedAt: new Date(),
         })
-        .where(eq(cvs.id, numeric))
+        .where(and(eq(cvs.id, numeric), eq(cvs.profileId, profileId)))
         .returning({ ...meta, markdown: cvs.content });
       return row ? { ...toMeta(row), markdown: row.markdown } : null;
     },
 
-    /** Borra el CV y lo que cuelga de él (ver `deleteCv`). Idempotente. */
-    async remove(id: string): Promise<void> {
+    /** Borra el CV dentro del perfil y lo que cuelga de él (ver `deleteCv`). */
+    async remove(id: string, profileId: number): Promise<boolean> {
       const numeric = parseId(id);
-      if (numeric === null) return;
-      await db.transaction((tx) => deleteCv(tx, numeric));
+      if (numeric === null) return false;
+      return db.transaction(async (tx) => {
+        const [owned] = await tx
+          .select({ id: cvs.id })
+          .from(cvs)
+          .where(and(eq(cvs.id, numeric), eq(cvs.profileId, profileId)));
+        if (!owned) return false;
+        await deleteCv(tx, numeric);
+        return true;
+      });
     },
   };
 }
