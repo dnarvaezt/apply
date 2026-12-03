@@ -25,7 +25,7 @@ export interface VacancyRoutesDeps {
   extractFromImage: (image: ClaudeImage) => Promise<ExtractedImageVacancy>;
   /** Frontera externa: Claude abre la URL con el MCP de Chrome y extrae la vacante de la página. */
   extractFromWeb: (url: string) => Promise<ExtractedWebVacancy>;
-  retrieve: (vacancy: Vacancy) => Promise<MatchReport>;
+  retrieve: (vacancy: Vacancy, profileId: number) => Promise<MatchReport>;
 }
 
 const NOT_FOUND = { error: "Vacante no encontrada" };
@@ -45,7 +45,7 @@ export function vacancyRoutes({
 }: VacancyRoutesDeps) {
   return (
     new Hono()
-      .get("/vacancies", async (c) => c.json(await repo.list()))
+      .get("/vacancies", async (c) => c.json(await repo.list(c.get("profileId"))))
 
       .post(
         "/vacancies",
@@ -126,6 +126,7 @@ export function vacancyRoutes({
               postedAt: posted.postedAt?.toISOString() ?? null,
               postedAtPrecision: posted.precision,
             },
+            c.get("profileId"),
             createdAt,
           );
           if (imageToStore) await imageStore.save(vacancy.id, imageToStore);
@@ -134,7 +135,7 @@ export function vacancyRoutes({
       )
 
       .get("/vacancies/:id", async (c) => {
-        const vacancy = await repo.get(c.req.param("id"));
+        const vacancy = await repo.get(c.req.param("id"), c.get("profileId"));
         return vacancy ? c.json(vacancy) : c.json(NOT_FOUND, 404);
       })
 
@@ -142,28 +143,32 @@ export function vacancyRoutes({
       .patch("/vacancies/:id", async (c) => {
         const changes = parseVacancyChanges(await readBody(c));
         if (!changes.ok) return c.json({ error: changes.error }, 400);
-        const vacancy = await repo.update(c.req.param("id"), changes.value);
+        const vacancy = await repo.update(c.req.param("id"), changes.value, c.get("profileId"));
         return vacancy ? c.json(vacancy) : c.json(NOT_FOUND, 404);
       })
 
       .delete("/vacancies/:id", async (c) => {
         const id = c.req.param("id");
-        await repo.remove(id);
-        // Solo tras el commit del borrado: si `remove` falla, la imagen se conserva.
-        await imageStore.remove(id);
+        const removed = await repo.remove(id, c.get("profileId"));
+        // Solo tras el commit del borrado dentro del perfil: si no pertenecía o falló, la imagen se conserva.
+        if (removed) await imageStore.remove(id);
         return c.json({ ok: true });
       })
 
       .get("/vacancies/:id/image", async (c) => {
-        const image = await imageStore.read(c.req.param("id"));
+        const id = c.req.param("id");
+        const vacancy = await repo.get(id, c.get("profileId"));
+        if (!vacancy) return c.json(NOT_FOUND, 404);
+        const image = await imageStore.read(id);
         if (!image) return c.json({ error: "La vacante no tiene imagen" }, 404);
         return c.body(new Uint8Array(image.bytes), 200, { "Content-Type": image.mediaType });
       })
 
       .get("/vacancies/:id/match", async (c) => {
-        const vacancy = await repo.get(c.req.param("id"));
+        const profileId = c.get("profileId");
+        const vacancy = await repo.get(c.req.param("id"), profileId);
         if (!vacancy) return c.json(NOT_FOUND, 404);
-        return c.json(await retrieve(vacancy));
+        return c.json(await retrieve(vacancy, profileId));
       })
   );
 }

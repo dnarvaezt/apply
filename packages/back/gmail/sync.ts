@@ -59,17 +59,25 @@ export function createReplySync({
   }
 
   /** Registra cada respuesta; un mensaje ya registrado no cuenta (REQ-003). */
-  async function record(applicationId: string, replies: Detected[]): Promise<number> {
+  async function record(
+    applicationId: string,
+    profileId: number,
+    replies: Detected[],
+  ): Promise<number> {
     let recorded = 0;
     for (const { message, contactId } of replies) {
-      const result = await applications.addEvent(applicationId, {
-        type: "contacted",
-        occurredAt: message.date.toISOString(),
-        channel: "email",
-        source: "auto",
-        contactId,
-        gmailMessageId: message.id,
-      });
+      const result = await applications.addEvent(
+        applicationId,
+        {
+          type: "contacted",
+          occurredAt: message.date.toISOString(),
+          channel: "email",
+          source: "auto",
+          contactId,
+          gmailMessageId: message.id,
+        },
+        profileId,
+      );
       if (result && !result.duplicate) recorded += 1;
     }
     return recorded;
@@ -80,7 +88,11 @@ export function createReplySync({
     const since = new Date(startedAt.getTime() - SYNC_WINDOW_DAYS * DAY_MS);
     let recorded = 0;
     for (const email of await repo.sentSince(since)) {
-      recorded += await record(email.applicationId, await repliesTo(reader, email));
+      recorded += await record(
+        email.applicationId,
+        email.profileId,
+        await repliesTo(reader, email),
+      );
     }
     const finishedAt = now();
     await repo.saveSync(reader.account ?? "me", finishedAt);

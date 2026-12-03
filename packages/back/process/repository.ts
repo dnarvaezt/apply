@@ -6,7 +6,7 @@ import type {
   VacancyProcess,
   VacancyStatus,
 } from "@apply/shared";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { channels, vacancies, vacancyStatusChanges } from "#db";
 import { listVacancyContacts } from "../contacts/repository.ts";
 import type { Executor } from "../db.ts";
@@ -33,11 +33,15 @@ async function channelId(tx: Executor, slug: string | null): Promise<number | nu
 }
 
 /** Estado actual con la fila bloqueada, para que dos cambios no partan del mismo estado. */
-async function lockStatus(tx: Executor, vacancyId: number): Promise<VacancyStatus | null> {
+async function lockStatus(
+  tx: Executor,
+  vacancyId: number,
+  profileId: number,
+): Promise<VacancyStatus | null> {
   const [row] = await tx
     .select({ status: vacancies.status })
     .from(vacancies)
-    .where(eq(vacancies.id, vacancyId))
+    .where(and(eq(vacancies.id, vacancyId), eq(vacancies.profileId, profileId)))
     .for("update");
   return row?.status ?? null;
 }
@@ -69,8 +73,9 @@ export async function advanceVacancy(
   vacancyId: number,
   to: VacancyStatus,
   at: { channel: string | null; occurredAt: Date },
+  profileId: number,
 ): Promise<void> {
-  const current = await lockStatus(tx, vacancyId);
+  const current = await lockStatus(tx, vacancyId, profileId);
   if (current === null || !advancesAutomatically(current, to)) return;
   await apply(tx, vacancyId, current, {
     to,
@@ -96,11 +101,15 @@ function toChange(row: ChangeRow): StatusChange {
   };
 }
 
-async function read(tx: Executor, vacancyId: number): Promise<VacancyProcess | null> {
+async function read(
+  tx: Executor,
+  vacancyId: number,
+  profileId: number,
+): Promise<VacancyProcess | null> {
   const [vacancy] = await tx
     .select({ status: vacancies.status, discardReason: vacancies.discardReason })
     .from(vacancies)
-    .where(eq(vacancies.id, vacancyId));
+    .where(and(eq(vacancies.id, vacancyId), eq(vacancies.profileId, profileId)));
   if (!vacancy) return null;
   const history = await tx
     .select({
@@ -122,24 +131,28 @@ async function read(tx: Executor, vacancyId: number): Promise<VacancyProcess | n
     vacancyId: formatId(vacancyId),
     ...vacancy,
     history: history.map(toChange),
-    contacts: await listVacancyContacts(tx, vacancyId),
+    contacts: await listVacancyContacts(tx, vacancyId, profileId),
   };
 }
 
 export function createProcessRepository(db: Executor) {
   return {
-    /** Estado, historial (más reciente primero) y contactos; `null` si la vacante no existe. */
-    async get(vacancyId: string): Promise<VacancyProcess | null> {
+    /** Estado, historial (más reciente primero) y contactos; `null` si la vacante no existe en el perfil. */
+    async get(vacancyId: string, profileId: number): Promise<VacancyProcess | null> {
       const id = parseId(vacancyId);
-      return id === null ? null : read(db, id);
+      return id === null ? null : read(db, id, profileId);
     },
 
-    /** Movimiento manual (#80); `null` si la vacante no existe. */
-    async move(vacancyId: string, input: MoveStatusRequest): Promise<VacancyProcess | null> {
+    /** Movimiento manual (#80); `null` si la vacante no existe en el perfil. */
+    async move(
+      vacancyId: string,
+      input: MoveStatusRequest,
+      profileId: number,
+    ): Promise<VacancyProcess | null> {
       const id = parseId(vacancyId);
       if (id === null) return null;
       return db.transaction(async (tx) => {
-        const current = await lockStatus(tx, id);
+        const current = await lockStatus(tx, id, profileId);
         if (current === null) return null;
         const error = moveError(current, input);
         if (error) throw new InvalidMoveError(error);
@@ -151,7 +164,7 @@ export function createProcessRepository(db: Executor) {
           source: "manual",
           occurredAt: input.occurredAt ? new Date(input.occurredAt) : new Date(),
         });
-        return read(tx, id);
+        return read(tx, id, profileId);
       });
     },
   };

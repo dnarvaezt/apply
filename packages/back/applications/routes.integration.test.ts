@@ -4,6 +4,8 @@ import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { mountProfileMiddleware } from "../profiles/middleware.ts";
+import { createProfilesRepository, resolveDefaultProfileId } from "../profiles/repository.ts";
 import { newVacancy } from "../test/fixtures.ts";
 import { createIsolatedDb, type IsolatedDb } from "../test/test-db.ts";
 import { createVacanciesRepository } from "../vacancies/repository.ts";
@@ -25,13 +27,15 @@ const applicationSchema: z.ZodType<Application> = z.strictObject({
 let iso: IsolatedDb;
 let app: Hono;
 let vacancies: ReturnType<typeof createVacanciesRepository>;
+let profileId: number;
 
 beforeAll(async () => {
   iso = await createIsolatedDb();
+  profileId = await resolveDefaultProfileId(iso.db);
   vacancies = createVacanciesRepository(iso.db);
-  app = new Hono()
-    .basePath("/api")
-    .route("/", applicationRoutes({ repo: createApplicationsRepository(iso.db) }));
+  app = new Hono().basePath("/api");
+  mountProfileMiddleware(app, createProfilesRepository(iso.db));
+  app.route("/", applicationRoutes({ repo: createApplicationsRepository(iso.db) }));
 });
 
 afterAll(async () => {
@@ -59,7 +63,7 @@ async function createApplication(vacancyId: string): Promise<Application> {
 
 describe("API de postulaciones", () => {
   it("AC-007: dos postulaciones a la misma vacante se crean y se listan con estado y activa", async () => {
-    const { id: vid } = await vacancies.create(newVacancy());
+    const { id: vid } = await vacancies.create(newVacancy(), profileId);
     const a = await createApplication(vid);
     const b = await createApplication(vid);
     await call("POST", `/applications/${b.id}/events`, { type: "rejected", source: "manual" });
@@ -77,7 +81,7 @@ describe("API de postulaciones", () => {
   });
 
   it("AC-004: reopened con source = auto responde 400 y no guarda el evento", async () => {
-    const { id: vid } = await vacancies.create(newVacancy());
+    const { id: vid } = await vacancies.create(newVacancy(), profileId);
     const created = await createApplication(vid);
     await call("POST", `/applications/${created.id}/events`, {
       type: "rejected",
@@ -97,7 +101,7 @@ describe("API de postulaciones", () => {
   });
 
   it("reopened manual reabre la postulación", async () => {
-    const { id: vid } = await vacancies.create(newVacancy());
+    const { id: vid } = await vacancies.create(newVacancy(), profileId);
     const created = await createApplication(vid);
     await call("POST", `/applications/${created.id}/events`, {
       type: "withdrawn",
@@ -113,7 +117,7 @@ describe("API de postulaciones", () => {
   });
 
   it("un gmail_message_id repetido responde 200 con duplicate = true", async () => {
-    const { id: vid } = await vacancies.create(newVacancy());
+    const { id: vid } = await vacancies.create(newVacancy(), profileId);
     const created = await createApplication(vid);
     const event = { type: "interview", source: "auto", gmailMessageId: "<m1@mail.gmail.com>" };
     const first = await call("POST", `/applications/${created.id}/events`, event);
@@ -130,7 +134,7 @@ describe("API de postulaciones", () => {
     [{ type: "interview", source: "manual", occurredAt: "ayer" }],
     [{ type: "interview", source: "manual", channel: "fax" }],
   ])("valida el cuerpo del evento: %j responde 400", async (body) => {
-    const { id: vid } = await vacancies.create(newVacancy());
+    const { id: vid } = await vacancies.create(newVacancy(), profileId);
     const created = await createApplication(vid);
     const res = await call("POST", `/applications/${created.id}/events`, body);
     expect(res.status).toBe(400);
@@ -140,7 +144,7 @@ describe("API de postulaciones", () => {
   it("valida la creación: sin vacancyId 400, vacante inexistente 404, CV inexistente 400", async () => {
     expect((await call("POST", "/applications", {})).status).toBe(400);
     expect((await call("POST", "/applications", { vacancyId: "99" })).status).toBe(404);
-    const { id: vid } = await vacancies.create(newVacancy());
+    const { id: vid } = await vacancies.create(newVacancy(), profileId);
     expect((await call("POST", "/applications", { vacancyId: vid, cvId: "5" })).status).toBe(400);
     expect((await call("POST", "/applications", { vacancyId: vid, source: "auto" })).status).toBe(
       201,

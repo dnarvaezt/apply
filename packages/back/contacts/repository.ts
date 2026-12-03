@@ -34,31 +34,49 @@ function fields(input: ContactInput) {
   };
 }
 
-/** Contactos vinculados a la vacante (#80), en el orden en que se agregaron. */
+/** Contactos vinculados a la vacante (#80) dentro del perfil, en el orden en que se agregaron. */
 export async function listVacancyContacts(
   tx: Executor,
   vacancyId: number,
+  profileId: number,
 ): Promise<ApplicationContact[]> {
   const rows = await tx
     .select({ ...contactColumns, isProcessStart: vacancyContacts.isProcessStart })
     .from(vacancyContacts)
+    .innerJoin(vacancies, eq(vacancies.id, vacancyContacts.vacancyId))
     .innerJoin(contacts, eq(contacts.id, vacancyContacts.contactId))
     .leftJoin(companies, eq(companies.id, contacts.companyId))
-    .where(eq(vacancyContacts.vacancyId, vacancyId))
+    .where(
+      and(
+        eq(vacancyContacts.vacancyId, vacancyId),
+        eq(vacancies.profileId, profileId),
+        eq(contacts.profileId, profileId),
+      ),
+    )
     .orderBy(asc(vacancyContacts.createdAt), asc(contacts.id));
   return rows.map(({ isProcessStart, ...row }) => ({ ...toContact(row), isProcessStart }));
 }
 
-/** `true` si el contacto está vinculado a la vacante. */
+/** `true` si el contacto está vinculado a la vacante y ambos pertenecen al perfil. */
 export async function isLinked(
   tx: Executor,
   vacancyId: number,
   contactId: number,
+  profileId: number,
 ): Promise<boolean> {
   const [row] = await tx
     .select({ contactId: vacancyContacts.contactId })
     .from(vacancyContacts)
-    .where(and(eq(vacancyContacts.vacancyId, vacancyId), eq(vacancyContacts.contactId, contactId)));
+    .innerJoin(vacancies, eq(vacancies.id, vacancyContacts.vacancyId))
+    .innerJoin(contacts, eq(contacts.id, vacancyContacts.contactId))
+    .where(
+      and(
+        eq(vacancyContacts.vacancyId, vacancyId),
+        eq(vacancyContacts.contactId, contactId),
+        eq(vacancies.profileId, profileId),
+        eq(contacts.profileId, profileId),
+      ),
+    );
   return row !== undefined;
 }
 
@@ -66,8 +84,9 @@ async function findVacancyContact(
   tx: Executor,
   vacancyId: number,
   contactId: number,
+  profileId: number,
 ): Promise<ApplicationContact | null> {
-  const linked = await listVacancyContacts(tx, vacancyId);
+  const linked = await listVacancyContacts(tx, vacancyId, profileId);
   return linked.find((c) => c.id === formatId(contactId)) ?? null;
 }
 
@@ -93,12 +112,13 @@ async function setProcessStart(
 export function createContactsRepository(db: Db) {
   return {
     /**
-     * Crea el contacto con la empresa de la vacante y lo vincula a ella.
-     * `null` si la vacante no existe.
+     * Crea el contacto con la empresa de la vacante y lo vincula a ella dentro del perfil.
+     * `null` si la vacante no existe en el perfil.
      */
     async addToVacancy(
       vacancyId: string,
       input: ContactInput & { isProcessStart?: boolean },
+      profileId: number,
     ): Promise<ApplicationContact | null> {
       const vid = parseId(vacancyId);
       if (vid === null) return null;
@@ -106,51 +126,52 @@ export function createContactsRepository(db: Db) {
         const [vacancy] = await tx
           .select({ companyId: vacancies.companyId, profileId: vacancies.profileId })
           .from(vacancies)
-          .where(eq(vacancies.id, vid));
+          .where(and(eq(vacancies.id, vid), eq(vacancies.profileId, profileId)));
         if (!vacancy) return null;
 
         const [created] = await tx
           .insert(contacts)
-          .values({ ...fields(input), companyId: vacancy.companyId, profileId: vacancy.profileId })
+          .values({ ...fields(input), companyId: vacancy.companyId, profileId })
           .returning({ id: contacts.id });
         if (!created) throw new Error("No se pudo guardar el contacto");
         await tx.insert(vacancyContacts).values({ vacancyId: vid, contactId: created.id });
         if (input.isProcessStart) await setProcessStart(tx, vid, created.id, true);
-        return findVacancyContact(tx, vid, created.id);
+        return findVacancyContact(tx, vid, created.id, profileId);
       });
     },
 
-    /** Reemplaza los datos del contacto; `null` si no existe. */
-    async update(id: string, input: ContactInput): Promise<Contact | null> {
+    /** Reemplaza los datos del contacto dentro del perfil; `null` si no existe. */
+    async update(id: string, input: ContactInput, profileId: number): Promise<Contact | null> {
       const cid = parseId(id);
       if (cid === null) return null;
       const [updated] = await db
         .update(contacts)
         .set(fields(input))
-        .where(eq(contacts.id, cid))
+        .where(and(eq(contacts.id, cid), eq(contacts.profileId, profileId)))
         .returning({ id: contacts.id });
       if (!updated) return null;
       const [row] = await db
         .select(contactColumns)
         .from(contacts)
         .leftJoin(companies, eq(companies.id, contacts.companyId))
-        .where(eq(contacts.id, cid));
+        .where(and(eq(contacts.id, cid), eq(contacts.profileId, profileId)));
       return row ? toContact(row) : null;
     },
 
-    /** Marca o desmarca el inicio de proceso (REQ-005); `null` si el contacto no está vinculado. */
+    /** Marca o desmarca el inicio de proceso (REQ-005); `null` si no está vinculado en el perfil. */
     async markProcessStart(
       vacancyId: string,
       contactId: string,
       isProcessStart: boolean,
+      profileId: number,
     ): Promise<ApplicationContact | null> {
       const vid = parseId(vacancyId);
       const cid = parseId(contactId);
       if (vid === null || cid === null) return null;
       return db.transaction(async (tx) => {
-        if (!(await isLinked(tx, vid, cid))) return null;
+        if (!(await isLinked(tx, vid, cid, profileId))) return null;
         await setProcessStart(tx, vid, cid, isProcessStart);
-        return findVacancyContact(tx, vid, cid);
+        return findVacancyContact(tx, vid, cid, profileId);
       });
     },
   };

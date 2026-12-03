@@ -66,27 +66,31 @@ export function applicationRoutes({ repo }: ApplicationRoutesDeps) {
     new Hono()
       .get("/applications", async (c) => {
         const vacancyId = c.req.query("vacancyId");
-        return c.json(await repo.list(vacancyId === undefined ? {} : { vacancyId }));
+        return c.json(
+          await repo.list(c.get("profileId"), vacancyId === undefined ? {} : { vacancyId }),
+        );
       })
 
       .post("/applications", async (c) => {
         const body = await parseBody(c, createSchema);
         if (typeof body === "string") return c.json({ error: body }, 400);
-        const created = await guard(() => repo.create(body));
+        const created = await guard(() => repo.create(body, c.get("profileId")));
         if (isInvalid(created)) return c.json({ error: created.invalid }, 400);
         return created ? c.json(created, 201) : c.json({ error: "Vacante no encontrada" }, 404);
       })
 
       /** Línea de tiempo: la postulación con su estado y sus eventos en orden cronológico. */
       .get("/applications/:id", async (c) => {
-        const timeline = await repo.timeline(c.req.param("id"));
+        const timeline = await repo.timeline(c.req.param("id"), c.get("profileId"));
         return timeline ? c.json(timeline) : c.json(NOT_FOUND, 404);
       })
 
       .post("/applications/:id/events", async (c) => {
         const body = await parseBody(c, eventSchema);
         if (typeof body === "string") return c.json({ error: body }, 400);
-        const result = await guard(() => repo.addEvent(c.req.param("id"), body));
+        const result = await guard(() =>
+          repo.addEvent(c.req.param("id"), body, c.get("profileId")),
+        );
         if (isInvalid(result)) return c.json({ error: result.invalid }, 400);
         if (!result) return c.json(NOT_FOUND, 404);
         return c.json(result, result.duplicate ? 200 : 201);

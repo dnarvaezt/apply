@@ -7,6 +7,8 @@ import { createApplicationsRepository } from "../applications/repository.ts";
 import { applicationRoutes } from "../applications/routes.ts";
 import { createContactsRepository } from "../contacts/repository.ts";
 import { contactRoutes } from "../contacts/routes.ts";
+import { mountProfileMiddleware } from "../profiles/middleware.ts";
+import { createProfilesRepository, resolveDefaultProfileId } from "../profiles/repository.ts";
 import { newVacancy } from "../test/fixtures.ts";
 import { createIsolatedDb, type IsolatedDb } from "../test/test-db.ts";
 import { createVacanciesRepository } from "../vacancies/repository.ts";
@@ -17,13 +19,16 @@ let iso: IsolatedDb;
 let app: Hono;
 let vacancies: ReturnType<typeof createVacanciesRepository>;
 let metrics: MetricsRepository;
+let profileId: number;
 
 beforeAll(async () => {
   iso = await createIsolatedDb();
+  profileId = await resolveDefaultProfileId(iso.db);
   vacancies = createVacanciesRepository(iso.db);
   metrics = createMetricsRepository(iso.db);
-  app = new Hono()
-    .basePath("/api")
+  app = new Hono().basePath("/api");
+  mountProfileMiddleware(app, createProfilesRepository(iso.db));
+  app
     .route("/", applicationRoutes({ repo: createApplicationsRepository(iso.db) }))
     .route("/", contactRoutes({ repo: createContactsRepository(iso.db) }))
     .route("/", metricRoutes({ repo: metrics }));
@@ -47,7 +52,7 @@ const call = (method: string, url: string, body?: unknown) =>
   });
 
 async function apply(company: string): Promise<Application> {
-  const { id: vacancyId } = await vacancies.create(newVacancy({ company }));
+  const { id: vacancyId } = await vacancies.create(newVacancy({ company }), profileId);
   const res = await call("POST", "/applications", {
     vacancyId,
     appliedAt: "2026-11-01T09:00:00.000Z",
@@ -145,12 +150,15 @@ describe("GET /metrics (REQ-001..REQ-007)", () => {
 
   it("AC-003: cambiar la definición de clasificada cambia solo ese conteo", async () => {
     await seed();
-    const base = await metrics.tracking();
-    const withoutContact = await metrics.tracking({ ...CLASSIFIED, processStartContact: false });
+    const base = await metrics.tracking(profileId);
+    const withoutContact = await metrics.tracking(profileId, {
+      ...CLASSIFIED,
+      processStartContact: false,
+    });
     expect(withoutContact).toEqual({ ...base, classified: 1 });
-    const offerOnly = await metrics.tracking({ ...CLASSIFIED, eventTypes: ["offer"] });
+    const offerOnly = await metrics.tracking(profileId, { ...CLASSIFIED, eventTypes: ["offer"] });
     expect(offerOnly).toEqual({ ...base, classified: 1 });
-    const none = await metrics.tracking({ eventTypes: [], processStartContact: false });
+    const none = await metrics.tracking(profileId, { eventTypes: [], processStartContact: false });
     expect(none).toEqual({ ...base, classified: 0 });
   });
 

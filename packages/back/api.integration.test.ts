@@ -10,6 +10,8 @@ import { createCvsRepository } from "./cvs/repository.ts";
 import { cvRoutes } from "./cvs/routes.ts";
 import { createMatchReportsRepository } from "./match-reports/repository.ts";
 import { createCvMatcher } from "./match-reports/service.ts";
+import { mountProfileMiddleware } from "./profiles/middleware.ts";
+import { createProfilesRepository } from "./profiles/repository.ts";
 import { DATA_DIR } from "./storage.ts";
 import { extracted } from "./test/fixtures.ts";
 import { createIsolatedDb, type IsolatedDb } from "./test/test-db.ts";
@@ -103,8 +105,9 @@ beforeAll(async () => {
   const vacancies = createVacanciesRepository(iso.db);
   const cvs = createCvsRepository(iso.db);
   const retrieve = async (v: Vacancy) => ({ ...REPORT, vacancyId: v.id });
-  app = new Hono()
-    .basePath("/api")
+  app = new Hono().basePath("/api");
+  mountProfileMiddleware(app, createProfilesRepository(iso.db));
+  app
     .route(
       "/",
       vacancyRoutes({
@@ -121,7 +124,7 @@ beforeAll(async () => {
       "/",
       cvRoutes({
         repo: cvs,
-        getVacancy: (id) => vacancies.get(id),
+        getVacancy: (id, profileId) => vacancies.get(id, profileId),
         retrieve,
         streamCv: async function* () {
           yield "```markdown\n# Ana\n";

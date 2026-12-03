@@ -1,5 +1,5 @@
 import type { Vacancy } from "@apply/shared";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { companies, cvs, matchReports, platforms, vacancies } from "#db";
 import { upsertCompany } from "../companies/repository.ts";
 import type { Db, Executor } from "../db.ts";
@@ -73,6 +73,7 @@ function toVacancy(row: Row): Vacancy {
 async function toRow(
   tx: Executor,
   input: NewVacancy,
+  profileId: number,
   createdAt: Date,
 ): Promise<typeof vacancies.$inferInsert> {
   const [platform] = await tx
@@ -82,7 +83,6 @@ async function toRow(
   if (!platform) {
     throw new Error(`Falta la plataforma '${input.platform}'; corre \`npm run db:migrate\``);
   }
-  const profileId = await resolveDefaultProfileId(tx);
   return {
     profileId,
     platformId: platform.id,
@@ -116,10 +116,12 @@ export function createVacanciesRepository(db: Db) {
       .leftJoin(companies, eq(vacancies.companyId, companies.id))
       .leftJoin(platforms, eq(vacancies.platformId, platforms.id));
 
-  async function get(id: string): Promise<Vacancy | null> {
+  async function get(id: string, profileId: number): Promise<Vacancy | null> {
     const numeric = parseId(id);
     if (numeric === null) return null;
-    const [row] = await select().where(eq(vacancies.id, numeric));
+    const [row] = await select().where(
+      and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)),
+    );
     return row ? toVacancy(row) : null;
   }
 
@@ -127,22 +129,24 @@ export function createVacanciesRepository(db: Db) {
     get,
 
     /** Más recientes primero. */
-    async list(): Promise<Vacancy[]> {
-      const rows = await select().orderBy(desc(vacancies.createdAt), desc(vacancies.id));
+    async list(profileId: number): Promise<Vacancy[]> {
+      const rows = await select()
+        .where(eq(vacancies.profileId, profileId))
+        .orderBy(desc(vacancies.createdAt), desc(vacancies.id));
       return rows.map(toVacancy);
     },
 
     /** `createdAt` es también la referencia de las fechas relativas (REQ-002). */
-    async create(input: NewVacancy, createdAt = new Date()): Promise<Vacancy> {
+    async create(input: NewVacancy, profileId: number, createdAt = new Date()): Promise<Vacancy> {
       const id = await db.transaction(async (tx) => {
         const [row] = await tx
           .insert(vacancies)
-          .values(await toRow(tx, input, createdAt))
+          .values(await toRow(tx, input, profileId, createdAt))
           .returning({ id: vacancies.id });
         if (!row) throw new Error("No se pudo guardar la vacante");
         return row.id;
       });
-      const created = await get(formatId(id));
+      const created = await get(formatId(id), profileId);
       if (!created) throw new Error("No se pudo leer la vacante guardada");
       return created;
     },
@@ -155,21 +159,25 @@ export function createVacanciesRepository(db: Db) {
       legacyId: string,
       input: NewVacancy,
       createdAt: Date,
+      profileId?: number,
     ): Promise<"imported" | "skipped"> {
       return db.transaction(async (tx) => {
+        const resolvedProfileId = profileId ?? (await resolveDefaultProfileId(tx));
         const rows = await tx
           .insert(vacancies)
-          .values({ ...(await toRow(tx, input, createdAt)), legacyId })
+          .values({ ...(await toRow(tx, input, resolvedProfileId, createdAt)), legacyId })
           .onConflictDoNothing({ target: vacancies.legacyId })
           .returning({ id: vacancies.id });
         return rows.length > 0 ? "imported" : "skipped";
       });
     },
 
-    /** Aplica las correcciones manuales (REQ-005, #73); `null` si la vacante no existe. */
-    async update(id: string, fields: VacancyChanges): Promise<Vacancy | null> {
+    /** Aplica las correcciones manuales (REQ-005, #73); `null` si la vacante no existe en el perfil. */
+    async update(id: string, fields: VacancyChanges, profileId: number): Promise<Vacancy | null> {
       const numeric = parseId(id);
       if (numeric === null) return null;
+      const owned = await get(id, profileId);
+      if (!owned) return null;
       const { postedAt, company, ...rest } = fields;
       const changes: Partial<typeof vacancies.$inferInsert> = { ...rest };
       if (company !== undefined) changes.companyId = await upsertCompany(db, company);
@@ -178,24 +186,34 @@ export function createVacanciesRepository(db: Db) {
         changes.postedAt = resolved.postedAt;
         changes.postedAtPrecision = resolved.precision;
       }
-      if (Object.keys(changes).length > 0) {
-        await db.update(vacancies).set(changes).where(eq(vacancies.id, numeric));
-      }
-      return get(id);
+      if (Object.keys(changes).length === 0) return owned;
+      await db
+        .update(vacancies)
+        .set(changes)
+        .where(and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)));
+      return get(id, profileId);
     },
 
     /**
-     * Borra la vacante, sus informes de match y su proceso (historial y contactos vinculados,
-     * en cascada); los CVs sobreviven con `vacancy_id` nulo
-     * (hoy el CV también queda aunque se borre su vacante). Idempotente.
+     * Borra la vacante dentro del perfil, sus informes de match y su proceso (historial y contactos
+     * vinculados, en cascada); los CVs sobreviven con `vacancy_id` nulo. Devuelve `true` solo si
+     * eliminó una vacante perteneciente al perfil.
      */
-    async remove(id: string): Promise<void> {
+    async remove(id: string, profileId: number): Promise<boolean> {
       const numeric = parseId(id);
-      if (numeric === null) return;
-      await db.transaction(async (tx) => {
+      if (numeric === null) return false;
+      return db.transaction(async (tx) => {
+        const [owned] = await tx
+          .select({ id: vacancies.id })
+          .from(vacancies)
+          .where(and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)));
+        if (!owned) return false;
         await tx.delete(matchReports).where(eq(matchReports.vacancyId, numeric));
         await tx.update(cvs).set({ vacancyId: null }).where(eq(cvs.vacancyId, numeric));
-        await tx.delete(vacancies).where(eq(vacancies.id, numeric));
+        await tx
+          .delete(vacancies)
+          .where(and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)));
+        return true;
       });
     },
   };

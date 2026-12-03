@@ -1,8 +1,8 @@
 import type { EmailDraft, EmailStatus, Vacancy } from "@apply/shared";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
-import { outboundEmails } from "#db";
+import { and, desc, eq, exists, inArray, isNull, or, sql } from "drizzle-orm";
+import { applications, cvs, outboundEmails, vacancies } from "#db";
 import { createApplicationsRepository } from "../applications/repository.ts";
-import type { Db } from "../db.ts";
+import type { Db, Executor } from "../db.ts";
 import { formatId, parseId } from "../ids.ts";
 
 /** El correo ya salió del estado `draft` (#21): la ruta responde 409. */
@@ -73,46 +73,79 @@ export interface SentMessage {
   vacancyId: string;
 }
 
+/** El correo pertenece al perfil si su CV o la vacante de su postulación pertenecen a `profileId`. */
+function ownedByProfile(tx: Executor, profileId: number) {
+  const byCv = exists(
+    tx
+      .select({ one: sql`1` })
+      .from(cvs)
+      .where(and(eq(cvs.id, outboundEmails.cvId), eq(cvs.profileId, profileId))),
+  );
+  const byApplication = exists(
+    tx
+      .select({ one: sql`1` })
+      .from(applications)
+      .innerJoin(vacancies, eq(vacancies.id, applications.vacancyId))
+      .where(
+        and(eq(applications.id, outboundEmails.applicationId), eq(vacancies.profileId, profileId)),
+      ),
+  );
+  return or(byCv, byApplication);
+}
+
 export function createEmailDraftsRepository(db: Db) {
-  /** Cambia el estado solo si el correo sigue en uno de `from`; `null` si otro proceso ganó. */
+  /** Cambia el estado solo si el correo pertenece al perfil y sigue en `from`; `null` si no. */
   async function transition(
     id: string,
     from: EmailStatus[],
     changes: Partial<typeof outboundEmails.$inferInsert>,
+    profileId: number,
   ): Promise<EmailDraft | null> {
     const numeric = parseId(id);
     if (numeric === null) return null;
     const [row] = await db
       .update(outboundEmails)
       .set({ ...changes, updatedAt: new Date() })
-      .where(and(eq(outboundEmails.id, numeric), inArray(outboundEmails.status, from)))
+      .where(
+        and(
+          eq(outboundEmails.id, numeric),
+          inArray(outboundEmails.status, from),
+          ownedByProfile(db, profileId),
+        ),
+      )
       .returning();
     return row ? toDraft(row) : null;
   }
 
   return {
-    async findOutbound(id: string): Promise<OutboundEmail | null> {
+    async findOutbound(id: string, profileId: number): Promise<OutboundEmail | null> {
       const numeric = parseId(id);
       if (numeric === null) return null;
-      const [row] = await db.select().from(outboundEmails).where(eq(outboundEmails.id, numeric));
+      const [row] = await db
+        .select()
+        .from(outboundEmails)
+        .where(and(eq(outboundEmails.id, numeric), ownedByProfile(db, profileId)));
       return row ? { draft: toDraft(row), messageIdHeader: row.messageIdHeader } : null;
     },
 
     /** REQ-004: Message-ID, PDF y `sending` quedan guardados antes de llamar a Gmail. */
-    markSending: (id: string, from: EmailStatus, attempt: SendingAttempt) =>
-      transition(id, [from], { status: "sending", ...attempt }),
+    markSending: (id: string, from: EmailStatus, attempt: SendingAttempt, profileId: number) =>
+      transition(id, [from], { status: "sending", ...attempt }, profileId),
 
     /** Gmail no se llegó a llamar: el correo vuelve al estado que tenía. */
-    revertSending: (id: string, to: EmailStatus) => transition(id, ["sending"], { status: to }),
+    revertSending: (id: string, to: EmailStatus, profileId: number) =>
+      transition(id, ["sending"], { status: to }, profileId),
 
     /** Gmail rechazó el envío, o el usuario confirmó que no salió. */
-    markFailed: (id: string) => transition(id, ["sending"], { status: "failed" }),
+    markFailed: (id: string, profileId: number) =>
+      transition(id, ["sending"], { status: "failed" }, profileId),
 
     /**
      * Guarda los ids y la fecha de envío y crea la postulación con su evento `applied` por
-     * `email` en la misma transacción (REQ-004, REQ-008). `null` si ya no estaba pendiente.
+     * `email` en la misma transacción (REQ-004, REQ-008). `null` si ya no estaba pendiente
+     * o no pertenece al perfil.
      */
-    async markSent(id: string, sent: SentMessage): Promise<EmailDraft | null> {
+    async markSent(id: string, sent: SentMessage, profileId: number): Promise<EmailDraft | null> {
       const numeric = parseId(id);
       if (numeric === null) return null;
       return db.transaction(async (tx) => {
@@ -129,18 +162,22 @@ export function createEmailDraftsRepository(db: Db) {
             and(
               eq(outboundEmails.id, numeric),
               inArray(outboundEmails.status, ["sending", "failed"]),
+              ownedByProfile(tx, profileId),
             ),
           )
           .returning();
         if (!row) return null;
-        const application = await createApplicationsRepository(tx).create({
-          vacancyId: sent.vacancyId,
-          cvId: row.cvId === null ? null : formatId(row.cvId),
-          appliedAt: sent.sentAt.toISOString(),
-          channel: "email",
-          source: "auto",
-          gmailMessageId: sent.gmailId,
-        });
+        const application = await createApplicationsRepository(tx).create(
+          {
+            vacancyId: sent.vacancyId,
+            cvId: row.cvId === null ? null : formatId(row.cvId),
+            appliedAt: sent.sentAt.toISOString(),
+            channel: "email",
+            source: "auto",
+            gmailMessageId: sent.gmailId,
+          },
+          profileId,
+        );
         if (!application) throw new Error("La vacante del CV ya no existe");
         const [linked] = await tx
           .update(outboundEmails)
@@ -152,11 +189,16 @@ export function createEmailDraftsRepository(db: Db) {
       });
     },
 
-    /** Guarda el borrador recién generado y reemplaza el que el CV tuviera pendiente. */
-    async replaceForCv(input: NewDraft): Promise<EmailDraft> {
+    /** Guarda el borrador recién generado y reemplaza el que el CV del perfil tuviera pendiente. */
+    async replaceForCv(input: NewDraft, profileId: number): Promise<EmailDraft> {
       const cvId = parseId(input.cvId);
       if (cvId === null) throw new Error("CV no encontrado");
       return db.transaction(async (tx) => {
+        const [cv] = await tx
+          .select({ id: cvs.id })
+          .from(cvs)
+          .where(and(eq(cvs.id, cvId), eq(cvs.profileId, profileId)));
+        if (!cv) throw new Error("CV no encontrado");
         await tx.delete(outboundEmails).where(pendingDraftsOf(cvId));
         const [row] = await tx
           .insert(outboundEmails)
@@ -173,23 +215,25 @@ export function createEmailDraftsRepository(db: Db) {
       });
     },
 
-    /** El correo más reciente redactado desde el CV; `null` si no hay. */
-    async latestForCv(cvId: string): Promise<EmailDraft | null> {
+    /** El correo más reciente redactado desde el CV del perfil; `null` si no hay. */
+    async latestForCv(cvId: string, profileId: number): Promise<EmailDraft | null> {
       const numeric = parseId(cvId);
       if (numeric === null) return null;
       const [row] = await db
-        .select()
+        .select({ email: outboundEmails })
         .from(outboundEmails)
-        .where(eq(outboundEmails.cvId, numeric))
+        .innerJoin(cvs, eq(cvs.id, outboundEmails.cvId))
+        .where(and(eq(outboundEmails.cvId, numeric), eq(cvs.profileId, profileId)))
         .orderBy(desc(outboundEmails.id))
         .limit(1);
-      return row ? toDraft(row) : null;
+      return row ? toDraft(row.email) : null;
     },
 
-    /** `null` si no existe; `NotDraftError` si se está enviando o ya salió. `to` `null` = sin destinatario. */
+    /** `null` si no existe en el perfil; `NotDraftError` si se está enviando o ya salió. `to` `null` = sin destinatario. */
     async update(
       id: string,
       changes: { to: string | null; subject: string; body: string },
+      profileId: number,
     ): Promise<EmailDraft | null> {
       const numeric = parseId(id);
       if (numeric === null) return null;
@@ -203,13 +247,19 @@ export function createEmailDraftsRepository(db: Db) {
           status: "draft",
           updatedAt: new Date(),
         })
-        .where(and(eq(outboundEmails.id, numeric), inArray(outboundEmails.status, EDITABLE)))
+        .where(
+          and(
+            eq(outboundEmails.id, numeric),
+            inArray(outboundEmails.status, EDITABLE),
+            ownedByProfile(db, profileId),
+          ),
+        )
         .returning();
       if (row) return toDraft(row);
       const [existing] = await db
         .select({ id: outboundEmails.id })
         .from(outboundEmails)
-        .where(eq(outboundEmails.id, numeric));
+        .where(and(eq(outboundEmails.id, numeric), ownedByProfile(db, profileId)));
       if (existing) throw new NotDraftError("El correo ya no es un borrador");
       return null;
     },

@@ -6,5 +6,5 @@ export interface MetricRoutesDeps {
 }
 
 export function metricRoutes({ repo }: MetricRoutesDeps) {
-  return new Hono().get("/metrics", async (c) => c.json(await repo.tracking()));
+  return new Hono().get("/metrics", async (c) => c.json(await repo.tracking(c.get("profileId"))));
 }

@@ -39,11 +39,11 @@ export function emailSendRoutes({ sender }: EmailSendRoutesDeps) {
       if (typeof body === "string") {
         return c.json({ error: `Confirma el envío tras ver la vista previa: ${body}` }, 400);
       }
-      return reply(c, await sender.send(c.req.param("id")));
+      return reply(c, await sender.send(c.req.param("id"), c.get("profileId")));
     })
     .post("/email-drafts/:id/resolve", async (c) => {
       const body = await parseBody(c, resolveSchema, undefined);
       if (typeof body === "string") return c.json({ error: body }, 400);
-      return reply(c, await sender.resolve(c.req.param("id"), body.sent));
+      return reply(c, await sender.resolve(c.req.param("id"), body.sent, c.get("profileId")));
     });
 }

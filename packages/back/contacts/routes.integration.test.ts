@@ -13,6 +13,8 @@ import { z } from "zod";
 import { channelRoutes } from "../applications/channel-routes.ts";
 import { createApplicationsRepository } from "../applications/repository.ts";
 import { applicationRoutes } from "../applications/routes.ts";
+import { mountProfileMiddleware } from "../profiles/middleware.ts";
+import { createProfilesRepository, resolveDefaultProfileId } from "../profiles/repository.ts";
 import { newVacancy } from "../test/fixtures.ts";
 import { createIsolatedDb, type IsolatedDb } from "../test/test-db.ts";
 import { createVacanciesRepository } from "../vacancies/repository.ts";
@@ -40,14 +42,16 @@ const applicationContactSchema: z.ZodType<ApplicationContact> = z.strictObject({
 let iso: IsolatedDb;
 let app: Hono;
 let vacancies: ReturnType<typeof createVacanciesRepository>;
+let profileId: number;
 
 beforeAll(async () => {
   iso = await createIsolatedDb();
+  profileId = await resolveDefaultProfileId(iso.db);
   vacancies = createVacanciesRepository(iso.db);
   const applicationsRepo = createApplicationsRepository(iso.db);
-  app = new Hono()
-    .basePath("/api")
-    .route("/", channelRoutes({ repo: applicationsRepo }))
+  app = new Hono().basePath("/api").route("/", channelRoutes({ repo: applicationsRepo }));
+  mountProfileMiddleware(app, createProfilesRepository(iso.db));
+  app
     .route("/", applicationRoutes({ repo: applicationsRepo }))
     .route("/", contactRoutes({ repo: createContactsRepository(iso.db) }));
 });
@@ -79,7 +83,7 @@ const LAURA = {
 };
 
 async function newApplication(body: Record<string, unknown> = {}): Promise<Application> {
-  const { id: vacancyId } = await vacancies.create(newVacancy());
+  const { id: vacancyId } = await vacancies.create(newVacancy(), profileId);
   const res = await call("POST", "/applications", { vacancyId, ...body });
   expect(res.status).toBe(201);
   return (await res.json()) as Application;
@@ -304,7 +308,7 @@ describe("eventos manuales (REQ-003, REQ-004, REQ-006)", () => {
     expect((await event({ channel: "fax" })).status).toBe(400);
     expect((await timeline(application.id)).events).toHaveLength(1);
 
-    const { id: vacancyId } = await vacancies.create(newVacancy());
+    const { id: vacancyId } = await vacancies.create(newVacancy(), profileId);
     expect((await call("POST", "/applications", { vacancyId, appliedAt: future })).status).toBe(
       400,
     );

@@ -7,6 +7,8 @@ import { Hono } from "hono";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { applications, vacancies } from "#db";
 import { extractVacancy, extractVacancyFromImage } from "../llm.ts";
+import { mountProfileMiddleware } from "../profiles/middleware.ts";
+import { createProfilesRepository } from "../profiles/repository.ts";
 import { FAKE_TRANSCRIPTION, type FakeClaudeMode, useFakeClaude } from "../test/fake-claude.ts";
 import { extracted } from "../test/fixtures.ts";
 import { createIsolatedDb, type IsolatedDb } from "../test/test-db.ts";
@@ -26,7 +28,9 @@ let fake: ReturnType<typeof useFakeClaude> | undefined;
 beforeAll(async () => {
   iso = await createIsolatedDb();
   dataDir = await mkdtemp(path.join(tmpdir(), "vacancy-image-api-"));
-  app = new Hono().basePath("/api").route(
+  app = new Hono().basePath("/api");
+  mountProfileMiddleware(app, createProfilesRepository(iso.db));
+  app.route(
     "/",
     vacancyRoutes({
       repo: createVacanciesRepository(iso.db),

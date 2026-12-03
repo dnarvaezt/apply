@@ -43,11 +43,18 @@ afterAll(async () => {
 
 describe("migración 0011: el proceso pasa de la postulación a la vacante (#80)", () => {
   it("toma el estado de la postulación más reciente, abre el historial y mueve los contactos", async () => {
+    const defaultProfileId = await resolveDefaultProfileId(iso.db);
     const repo = createVacanciesRepository(iso.db);
-    const offer = Number((await repo.create(newVacancy({ title: "Oferta" }))).id);
-    const rejected = Number((await repo.create(newVacancy({ title: "Rechazo" }))).id);
-    const accepted = Number((await repo.create(newVacancy({ title: "Aceptada" }))).id);
-    const untouched = Number((await repo.create(newVacancy({ title: "Sin postular" }))).id);
+    const offer = Number((await repo.create(newVacancy({ title: "Oferta" }), defaultProfileId)).id);
+    const rejected = Number(
+      (await repo.create(newVacancy({ title: "Rechazo" }), defaultProfileId)).id,
+    );
+    const accepted = Number(
+      (await repo.create(newVacancy({ title: "Aceptada" }), defaultProfileId)).id,
+    );
+    const untouched = Number(
+      (await repo.create(newVacancy({ title: "Sin postular" }), defaultProfileId)).id,
+    );
     await iso.db.execute(sql.raw(UNDO));
 
     const app = async (vacancyId: number, status: string, updatedAt: string) => {
@@ -61,7 +68,6 @@ describe("migración 0011: el proceso pasa de la postulación a la vacante (#80)
     const current = await app(offer, "offer", "2026-02-01T00:00:00Z");
     await app(rejected, "rejected", "2026-01-10T00:00:00Z");
     await app(accepted, "offer_accepted", "2026-01-20T00:00:00Z");
-    const defaultProfileId = await resolveDefaultProfileId(iso.db);
     const [luis, marta] = await iso.db
       .insert(contacts)
       .values([

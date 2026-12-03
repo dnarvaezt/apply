@@ -10,6 +10,7 @@ import { createContactsRepository } from "../contacts/repository.ts";
 import { createCvsRepository } from "../cvs/repository.ts";
 import { createEmailDraftsRepository } from "../emails/repository.ts";
 import { createEmailSender } from "../emails/send.ts";
+import { resolveDefaultProfileId } from "../profiles/repository.ts";
 import { FAKE_GMAIL_ADDRESS, type FakeGoogle, startFakeGoogle } from "../test/fake-google.ts";
 import { newVacancy } from "../test/fixtures.ts";
 import { createIsolatedDb, type IsolatedDb } from "../test/test-db.ts";
@@ -26,6 +27,7 @@ let iso: IsolatedDb;
 let google: FakeGoogle;
 let tokenDir: string;
 let gmail: GmailConnection;
+let profileId: number;
 const applications = () => createApplicationsRepository(iso.db);
 
 const syncWith = (connection: GmailConnection | null) =>
@@ -38,6 +40,7 @@ const syncWith = (connection: GmailConnection | null) =>
 
 beforeAll(async () => {
   iso = await createIsolatedDb();
+  profileId = await resolveDefaultProfileId(iso.db);
 });
 
 afterAll(async () => {
@@ -72,29 +75,35 @@ afterEach(async () => {
 
 /** Envía un correo de postulación por el flujo real (#21): deja `thread_id` y `sent_at`. */
 async function sentApplication() {
-  const vacancy = await createVacanciesRepository(iso.db).create(newVacancy());
+  const vacancy = await createVacanciesRepository(iso.db).create(newVacancy(), profileId);
   const cvs = createCvsRepository(iso.db);
-  const cv = await cvs.create({
-    vacancyId: vacancy.id,
-    title: "Backend",
-    markdown: "# Ana Pérez",
-    language: "es",
-  });
+  const cv = await cvs.create(
+    {
+      vacancyId: vacancy.id,
+      title: "Backend",
+      markdown: "# Ana Pérez",
+      language: "es",
+    },
+    profileId,
+  );
   const drafts = createEmailDraftsRepository(iso.db);
-  const draft = await drafts.replaceForCv({
-    cvId: cv.id,
-    to: "talento@acme.example",
-    subject: "Postulación",
-    body: "Hola",
-    language: "es",
-  });
+  const draft = await drafts.replaceForCv(
+    {
+      cvId: cv.id,
+      to: "talento@acme.example",
+      subject: "Postulación",
+      body: "Hola",
+      language: "es",
+    },
+    profileId,
+  );
   const sender = createEmailSender({
     repo: drafts,
     gmail,
-    getCv: (id) => cvs.get(id),
+    getCv: (id, pid) => cvs.get(id, pid),
     renderPdf: async () => Buffer.from("%PDF-1.7 %%EOF"),
   });
-  const outcome = await sender.send(draft.id);
+  const outcome = await sender.send(draft.id, profileId);
   if (outcome.kind !== "ok" || !outcome.draft.applicationId || !outcome.draft.sentAt) {
     throw new Error(`El envío de prueba no salió: ${outcome.kind}`);
   }
@@ -109,7 +118,7 @@ async function sentApplication() {
 }
 
 const autoEvents = async (applicationId: string) =>
-  ((await applications().timeline(applicationId))?.events ?? []).filter(
+  ((await applications().timeline(applicationId, profileId))?.events ?? []).filter(
     (e) => e.source === "auto" && e.type === "contacted",
   );
 
@@ -137,7 +146,7 @@ describe("sincronización de respuestas con Gmail (#22)", () => {
       gmailMessageId: "reply-1",
       occurredAt: new Date(repliedAt).toISOString(),
     });
-    expect((await applications().get(sent.applicationId))?.status).toBe("contacted");
+    expect((await applications().get(sent.applicationId, profileId))?.status).toBe("contacted");
   });
 
   it("AC-002: sincronizar otra vez con los mismos mensajes no crea eventos nuevos", async () => {
@@ -190,10 +199,14 @@ describe("sincronización de respuestas con Gmail (#22)", () => {
 
   it("AC-004: busca correos del contacto con from: y after: con el epoch del envío", async () => {
     const sent = await sentApplication();
-    const contact = await createContactsRepository(iso.db).addToVacancy(sent.vacancyId, {
-      name: "Laura Gómez",
-      email: "Laura@ACME.example",
-    });
+    const contact = await createContactsRepository(iso.db).addToVacancy(
+      sent.vacancyId,
+      {
+        name: "Laura Gómez",
+        email: "Laura@ACME.example",
+      },
+      profileId,
+    );
     if (!contact) throw new Error("No se vinculó el contacto");
     google.inbox.push(
       {
@@ -217,16 +230,20 @@ describe("sincronización de respuestas con Gmail (#22)", () => {
     const [event] = await autoEvents(sent.applicationId);
     expect(event).toMatchObject({ gmailMessageId: "new-thread", contactId: contact.id });
     // #80: la respuesta mueve la vacante de Postulada a En contacto.
-    const vacancy = await createVacanciesRepository(iso.db).get(sent.vacancyId);
+    const vacancy = await createVacanciesRepository(iso.db).get(sent.vacancyId, profileId);
     expect(vacancy?.status).toBe("contacted");
   });
 
   it("una respuesta en el hilo de un contacto conocido queda asociada a ese contacto", async () => {
     const sent = await sentApplication();
-    const contact = await createContactsRepository(iso.db).addToVacancy(sent.vacancyId, {
-      name: "Laura Gómez",
-      email: "laura@acme.example",
-    });
+    const contact = await createContactsRepository(iso.db).addToVacancy(
+      sent.vacancyId,
+      {
+        name: "Laura Gómez",
+        email: "laura@acme.example",
+      },
+      profileId,
+    );
     google.inbox.push({
       id: "reply-1",
       threadId: sent.threadId,
