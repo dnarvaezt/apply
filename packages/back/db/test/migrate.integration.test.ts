@@ -26,7 +26,7 @@ describe("npm run db:migrate sobre una base vacía (AC-001)", () => {
     await admin.end();
   });
 
-  it("sale con exit 0, crea la extensión vector y las 14 tablas", async () => {
+  it("sale con exit 0, crea la extensión vector y las 15 tablas", async () => {
     const result = spawnSync("npm", ["run", "db:migrate"], {
       cwd: root,
       env: { ...process.env, DATABASE_URL: urlFor(target) },
@@ -53,6 +53,7 @@ describe("npm run db:migrate sobre una base vacía (AC-001)", () => {
         "outbound_emails",
         "platforms",
         "profile_chunks",
+        "profiles",
         "vacancies",
         "vacancy_contacts",
         "vacancy_status_changes",

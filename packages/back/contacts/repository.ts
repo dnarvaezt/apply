@@ -104,14 +104,14 @@ export function createContactsRepository(db: Db) {
       if (vid === null) return null;
       return db.transaction(async (tx) => {
         const [vacancy] = await tx
-          .select({ companyId: vacancies.companyId })
+          .select({ companyId: vacancies.companyId, profileId: vacancies.profileId })
           .from(vacancies)
           .where(eq(vacancies.id, vid));
         if (!vacancy) return null;
 
         const [created] = await tx
           .insert(contacts)
-          .values({ ...fields(input), companyId: vacancy.companyId })
+          .values({ ...fields(input), companyId: vacancy.companyId, profileId: vacancy.profileId })
           .returning({ id: contacts.id });
         if (!created) throw new Error("No se pudo guardar el contacto");
         await tx.insert(vacancyContacts).values({ vacancyId: vid, contactId: created.id });

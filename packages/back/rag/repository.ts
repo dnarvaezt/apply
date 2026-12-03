@@ -1,6 +1,7 @@
 import { and, asc, cosineDistance, count, eq, inArray, like, max, sql } from "drizzle-orm";
 import { profileChunks } from "#db";
 import type { Db } from "../db.ts";
+import { resolveDefaultProfileId } from "../profiles/repository.ts";
 import type { Chunk } from "./chunk.ts";
 import { ALWAYS_PREFIX, fromContent, toContent } from "./match.ts";
 
@@ -52,16 +53,22 @@ export function createProfileChunksRepository(db: Db) {
   /**
    * Reemplaza en una transacción las filas de los archivos dados y borra las de `removed`.
    * Un lock de transacción serializa las reconstrucciones simultáneas: la segunda borra lo que
-   * insertó la primera en vez de chocar con `profile_chunks_source_chunk_uq`.
+   * insertó la primera en vez de chocar con `profile_chunks_profile_source_chunk_uq`.
    */
   async function replace(files: FileChunks[], removed: string[], model: string): Promise<void> {
     const paths = [...removed, ...files.map((f) => f.path)];
     if (paths.length === 0) return;
     await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('profile_chunks'))`);
-      await tx.delete(profileChunks).where(inArray(profileChunks.sourcePath, paths));
+      const profileId = await resolveDefaultProfileId(tx);
+      await tx
+        .delete(profileChunks)
+        .where(
+          and(eq(profileChunks.profileId, profileId), inArray(profileChunks.sourcePath, paths)),
+        );
       const values = files.flatMap((f) =>
         f.chunks.map((c, i) => ({
+          profileId,
           sourcePath: f.path,
           sourceHash: f.hash,
           sourceMtime: f.mtime,

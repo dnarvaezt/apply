@@ -4,6 +4,7 @@ import { companies, cvs, matchReports, platforms, vacancies } from "#db";
 import { upsertCompany } from "../companies/repository.ts";
 import type { Db, Executor } from "../db.ts";
 import { formatId, parseId } from "../ids.ts";
+import { resolveDefaultProfileId } from "../profiles/repository.ts";
 import type { VacancyChanges } from "./manual-fields.ts";
 import { resolvePostedAt } from "./posted-at.ts";
 import { vacancySource } from "./source.ts";
@@ -81,7 +82,9 @@ async function toRow(
   if (!platform) {
     throw new Error(`Falta la plataforma '${input.platform}'; corre \`npm run db:migrate\``);
   }
+  const profileId = await resolveDefaultProfileId(tx);
   return {
+    profileId,
     platformId: platform.id,
     source: vacancySource(input),
     sourceUrl: input.sourceUrl,

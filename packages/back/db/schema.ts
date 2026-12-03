@@ -59,6 +59,19 @@ export const outboundEmailStatus = pgEnum("outbound_email_status", [
   "failed",
 ]);
 
+/** Perfiles del candidato; cada perfil aísla vacantes, CVs, contactos y fragmentos RAG (#98). */
+export const profiles = pgTable(
+  "profiles",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    name: text("name").notNull(),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("profiles_default_uq").on(t.isDefault).where(sql`${t.isDefault}`)],
+);
+
 /** Plataformas de origen de vacantes; una nueva es una fila, no un cambio de esquema. */
 export const platforms = pgTable("platforms", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
@@ -80,6 +93,9 @@ export const vacancies = pgTable(
   "vacancies",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id),
     /** Id del archivo en `data/` antes de Postgres; la importación (#14) hace upsert por él. */
     legacyId: text("legacy_id").unique(),
     platformId: integer("platform_id")
@@ -111,6 +127,7 @@ export const vacancies = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    index("vacancies_profile_id_idx").on(t.profileId),
     index("vacancies_platform_id_idx").on(t.platformId),
     index("vacancies_status_idx").on(t.status),
     check(
@@ -125,6 +142,9 @@ export const profileChunks = pgTable(
   "profile_chunks",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id),
     sourcePath: text("source_path").notNull(),
     sourceHash: text("source_hash").notNull(),
     sourceMtime: timestamp("source_mtime", { withTimezone: true }),
@@ -134,7 +154,14 @@ export const profileChunks = pgTable(
     embedModel: text("embed_model").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("profile_chunks_source_chunk_uq").on(t.sourcePath, t.chunkIndex)],
+  (t) => [
+    index("profile_chunks_profile_id_idx").on(t.profileId),
+    uniqueIndex("profile_chunks_profile_source_chunk_uq").on(
+      t.profileId,
+      t.sourcePath,
+      t.chunkIndex,
+    ),
+  ],
 );
 
 /** CVs generados. El PDF no se guarda: es regenerable (C1). */
@@ -142,6 +169,9 @@ export const cvs = pgTable(
   "cvs",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id),
     /** Id del archivo en `data/` antes de Postgres; la importación (#14) hace upsert por él. */
     legacyId: text("legacy_id").unique(),
     /** `null` si la vacante se borró: el CV sobrevive sin referencia colgante. */
@@ -153,7 +183,10 @@ export const cvs = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   /** Un único CV por vacante (#76); los CVs sin vacante (`null`) no chocan entre sí. */
-  (t) => [uniqueIndex("cvs_vacancy_id_uq").on(t.vacancyId)],
+  (t) => [
+    index("cvs_profile_id_idx").on(t.profileId),
+    uniqueIndex("cvs_vacancy_id_uq").on(t.vacancyId),
+  ],
 );
 
 export const matchReports = pgTable(
@@ -206,18 +239,25 @@ export const channels = pgTable("channels", {
   createdAt: createdAt(),
 });
 
-export const contacts = pgTable("contacts", {
-  id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-  companyId: integer("company_id").references(() => companies.id),
-  name: text("name").notNull(),
-  email: text("email"),
-  phone: text("phone"),
-  title: text("title"),
-  /** URL del perfil (LinkedIn u otro). */
-  profileUrl: text("profile_url"),
-  notes: text("notes"),
-  createdAt: createdAt(),
-});
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    profileId: integer("profile_id")
+      .notNull()
+      .references(() => profiles.id),
+    companyId: integer("company_id").references(() => companies.id),
+    name: text("name").notNull(),
+    email: text("email"),
+    phone: text("phone"),
+    title: text("title"),
+    /** URL del perfil (LinkedIn u otro). */
+    profileUrl: text("profile_url"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("contacts_profile_id_idx").on(t.profileId)],
+);
 
 /** Contactos de la vacante (#80); `is_process_start` marca el que inició el proceso (C8). */
 export const vacancyContacts = pgTable(
