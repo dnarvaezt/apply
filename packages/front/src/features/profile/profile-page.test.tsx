@@ -88,4 +88,45 @@ describe("ProfilePage: confirmaciones con AlertDialog (#79)", () => {
     expect(onSelect).toHaveBeenCalledWith("10-experiencia.md");
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
+
+  it("AC-004: si routeId no existe en los archivos cargados, descarta el borrador y redirige con replace", async () => {
+    serve();
+    const onSelect = vi.fn();
+    render(<ProfilePage selectedId="archivo-de-otro-perfil.md" onSelect={onSelect} />);
+
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith("00-datos.md", { replace: true }));
+    expect(editor().value).toBe("");
+  });
+
+  it("renombrar el archivo abierto conserva el borrador sin disparar la redirección defensiva", async () => {
+    let currentFiles = [...FILES];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/rename") && init?.method === "POST") {
+        currentFiles = currentFiles.map((f) =>
+          f.name === "00-datos.md" ? { ...f, name: "01-datos-nuevos.md" } : f,
+        );
+        return reply({ name: "01-datos-nuevos.md" });
+      }
+      if (url.endsWith("/index/status")) return reply(STATUS);
+      if (url.endsWith("/profile-order")) return reply({ mode: "alpha", order: [] });
+      return reply(currentFiles);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const onSelect = vi.fn();
+    render(<ProfilePage selectedId="00-datos.md" onSelect={onSelect} />);
+    await waitFor(() => expect(editor().value).toBe("# Datos"));
+
+    fireEvent.change(editor(), { target: { value: "# Borrador vivo" } });
+    fireEvent.click(screen.getByRole("button", { name: "Renombrar 00-datos.md" }));
+    fireEvent.change(screen.getByLabelText("Nuevo nombre de 00-datos.md"), {
+      target: { value: "01-datos-nuevos" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar nombre" }));
+
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith("01-datos-nuevos.md"));
+    expect(onSelect).not.toHaveBeenCalledWith("10-experiencia.md", { replace: true });
+    expect(editor().value).toBe("# Borrador vivo");
+  });
 });

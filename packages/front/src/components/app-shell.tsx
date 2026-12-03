@@ -23,6 +23,8 @@ import {
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { isGmailEnabled } from "@/features/gmail/gmail-enabled";
+import { ProfileProvider, useProfile } from "@/features/profiles/profile-provider";
+import { ProfileSwitcher } from "@/features/profiles/profile-switcher";
 
 const SECTIONS = [
   { href: "/profile", label: "Mi perfil", icon: UserRound },
@@ -76,9 +78,9 @@ function SectionNav({ pathname }: { pathname: string }) {
   );
 }
 
-/** Layout de la app: barra lateral con las secciones y el contenido de la ruta al lado. */
-export function AppShell({ children }: { children: ReactNode }) {
+function AppShellContent({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { activeProfileId } = useProfile();
   const section = SECTIONS.find(({ href }) => isActive(pathname, href));
 
   return (
@@ -105,13 +107,27 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <SidebarTrigger />
             <span className="truncate text-sm font-medium">{section?.label ?? "Apply"}</span>
+            <ProfileSwitcher />
           </header>
-          <main className="mx-auto w-full max-w-[1600px] min-w-0 p-4" data-id="app-shell__main">
+          <main
+            key={activeProfileId}
+            className="mx-auto w-full max-w-[1600px] min-w-0 p-4"
+            data-id="app-shell__main"
+          >
             {children}
           </main>
         </SidebarInset>
         <Toaster richColors position="bottom-right" />
       </SidebarProvider>
     </TooltipProvider>
+  );
+}
+
+/** Layout de la app: barra lateral con las secciones y el contenido de la ruta al lado. */
+export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <ProfileProvider>
+      <AppShellContent>{children}</AppShellContent>
+    </ProfileProvider>
   );
 }
