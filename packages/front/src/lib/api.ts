@@ -4,9 +4,10 @@ import { contactsApi } from "./api/contacts.ts";
 import { cvsApi } from "./api/cvs.ts";
 import { emailDraftsApi } from "./api/email-drafts.ts";
 import { gmailApi } from "./api/gmail.ts";
-import { json, request } from "./api/http.ts";
+import { json, profileHeaders, request } from "./api/http.ts";
 import { metricsApi } from "./api/metrics.ts";
 import { processApi } from "./api/process.ts";
+import { profilesApi } from "./api/profiles.ts";
 import { quizApi } from "./api/quiz.ts";
 import { vacanciesApi } from "./api/vacancies.ts";
 
@@ -44,6 +45,7 @@ export const api = {
   emailDrafts: emailDraftsApi,
   metrics: metricsApi,
   gmail: gmailApi,
+  profiles: profilesApi,
   quiz: quizApi,
 };
 
@@ -52,7 +54,7 @@ export async function download(source: string | Blob, fallbackName: string): Pro
   let blob: Blob;
   let filename = fallbackName;
   if (typeof source === "string") {
-    const res = await fetch(source);
+    const res = await fetch(source, { headers: profileHeaders() });
     if (!res.ok) {
       const body = (await res.json().catch(() => null)) as { error?: string } | null;
       throw new Error(body?.error ?? `Error ${res.status}`);

@@ -35,7 +35,8 @@ export default defineConfig({
   projects: [
     {
       name: "ui",
-      testIgnore: /(applications(-view)?|reply-detection|metrics|import-data)\.spec\.ts/,
+      testIgnore:
+        /(applications(-view)?|reply-detection|metrics|import-data|multi-profile)\.spec\.ts/,
     },
     {
       name: "applications",
@@ -44,6 +45,8 @@ export default defineConfig({
     },
     // La importación reemplaza el índice del perfil por el del fixture: corre al final.
     { name: "import", testMatch: /import-data\.spec\.ts/, dependencies: ["applications"] },
+    // Flujo multi-perfil: crea un segundo perfil aislado después de la importación.
+    { name: "multi-profile", testMatch: /multi-profile\.spec\.ts/, dependencies: ["import"] },
   ],
   webServer: [
     {

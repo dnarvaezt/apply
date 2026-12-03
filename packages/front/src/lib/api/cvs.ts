@@ -1,5 +1,5 @@
 import type { CvDoc, CvMeta, MatchReport } from "@apply/shared";
-import { json, request } from "./http.ts";
+import { json, profileHeaders, request } from "./http.ts";
 
 export const cvsApi = {
   list: () => request<CvMeta[]>("/cvs"),
@@ -25,7 +25,7 @@ export async function generateCv(
 ): Promise<CvDoc> {
   const res = await fetch("/api/cvs/generate", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...profileHeaders() },
     body: json({ vacancyId, instructions }),
     signal,
   });

@@ -23,6 +23,7 @@ export function ProfilePage({
   onSelect: SelectRoute;
 }) {
   const [files, setFiles] = useState<ProfileFile[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [order, setOrder] = useState<ProfileOrder>({ mode: "alpha", order: [] });
   const selected = routeId ?? files[0]?.name ?? null;
   const [draft, setDraft] = useState("");
@@ -43,6 +44,7 @@ export function ProfilePage({
     setFiles(list);
     setOrder(ord);
     setStatus(st);
+    setLoaded(true);
     return list;
   }, []);
 
@@ -62,6 +64,18 @@ export function ProfilePage({
 
   // Archivo que el usuario quiere abrir mientras el actual tiene cambios sin guardar.
   const [discardFor, setDiscardFor] = useState<string | null>(null);
+
+  // Defensa tras cambio de perfil o borrado externo: si el archivo de la URL no existe en el
+  // perfil actual, descarta el borrador previo y redirige al primero disponible con replace.
+  useEffect(() => {
+    if (!loaded || routeId === null) return;
+    if (files.some((f) => f.name === routeId)) return;
+    if (draftFor.current !== null && files.some((f) => f.name === draftFor.current)) return;
+    draftFor.current = null;
+    setDraft("");
+    setDiscardFor(null);
+    onSelect(files[0]?.name ?? null, { replace: true });
+  }, [loaded, routeId, files, onSelect]);
 
   function open(name: string) {
     if (dirty) setDiscardFor(name);

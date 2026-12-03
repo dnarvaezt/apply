@@ -1,8 +1,10 @@
-import type { CvDoc, MatchReport } from "@apply/shared";
+import type { CvDoc, MatchReport, Profile } from "@apply/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, generateCv } from "./api.ts";
+import { getActiveProfileId, profileHeaders, setActiveProfileId } from "./api/http.ts";
+import { api, download, generateCv } from "./api.ts";
 
 afterEach(() => {
+  setActiveProfileId(null);
   vi.unstubAllGlobals();
 });
 
@@ -236,5 +238,99 @@ describe("api.emailDrafts", () => {
       "POST /api/cvs/c1/email-draft",
     ]);
     expect(calls[1][1]?.body).toBe("{}");
+  });
+});
+
+describe("api.profiles y propagación X-Profile-Id (AC-002)", () => {
+  const PROFILE: Profile = {
+    id: "2",
+    name: "Backend",
+    isDefault: false,
+    createdAt: "2026-12-01T00:00:00.000Z",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+  };
+
+  it("lista y crea perfiles en /api/profiles", async () => {
+    const fetchMock = stubFetch(() => jsonResponse([PROFILE]));
+    expect(await api.profiles.list()).toEqual([PROFILE]);
+
+    fetchMock.mockResolvedValueOnce(jsonResponse(PROFILE, 201));
+    expect(await api.profiles.create({ name: "Backend" })).toEqual(PROFILE);
+
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    expect(calls[0][0]).toBe("/api/profiles");
+    expect(calls[1][0]).toBe("/api/profiles");
+    expect(calls[1][1].method).toBe("POST");
+    expect(calls[1][1].body).toBe(JSON.stringify({ name: "Backend" }));
+  });
+
+  it("expone el estado del perfil activo y genera X-Profile-Id solo cuando está definido", () => {
+    expect(getActiveProfileId()).toBeNull();
+    expect(profileHeaders()).toEqual({});
+
+    setActiveProfileId("7");
+    expect(getActiveProfileId()).toBe("7");
+    expect(profileHeaders()).toEqual({ "X-Profile-Id": "7" });
+
+    setActiveProfileId(null);
+    expect(getActiveProfileId()).toBeNull();
+    expect(profileHeaders()).toEqual({});
+  });
+
+  it("request() inyecta X-Profile-Id cuando hay perfil activo", async () => {
+    setActiveProfileId("4");
+    const fetchMock = stubFetch(jsonResponse([]));
+    await api.vacancies.list();
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers).toEqual({
+      "Content-Type": "application/json",
+      "X-Profile-Id": "4",
+    });
+  });
+
+  it("generateCv() inyecta X-Profile-Id cuando hay perfil activo", async () => {
+    setActiveProfileId("9");
+    const fetchMock = stubFetch(sse(`event: done\ndata: ${JSON.stringify(CV)}\n\n`));
+    await generateCv("v1", "breve", {});
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.headers).toEqual({
+      "Content-Type": "application/json",
+      "X-Profile-Id": "9",
+    });
+  });
+
+  it("download() inyecta X-Profile-Id en descargas por URL y respeta Content-Disposition y errores", async () => {
+    setActiveProfileId("5");
+    const click = vi.fn();
+    const anchor = { href: "", download: "", click };
+    vi.stubGlobal("document", { createElement: vi.fn(() => anchor) });
+    const createObjectURL = vi.fn(() => "blob:pdf");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", { createObjectURL, revokeObjectURL });
+
+    const fetchMock = stubFetch(
+      new Response(new Blob(["%PDF-"]), {
+        status: 200,
+        headers: { "Content-Disposition": 'attachment; filename="cv-custom.pdf"' },
+      }),
+    );
+
+    await download("/api/cvs/c1/pdf", "fallback.pdf");
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/cvs/c1/pdf");
+    expect(init.headers).toEqual({ "X-Profile-Id": "5" });
+    expect(anchor.download).toBe("cv-custom.pdf");
+    expect(click).toHaveBeenCalledOnce();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:pdf");
+
+    // Descarga desde Blob directo y error HTTP
+    await download(new Blob(["# md"]), "cv.md");
+    expect(anchor.download).toBe("cv.md");
+
+    stubFetch(jsonResponse({ error: "No autorizado" }, 404));
+    await expect(download("/api/cvs/c1/pdf", "fallback.pdf")).rejects.toThrow("No autorizado");
+
+    stubFetch(new Response("boom", { status: 500 }));
+    await expect(download("/api/cvs/c1/pdf", "fallback.pdf")).rejects.toThrow("Error 500");
   });
 });
