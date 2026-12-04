@@ -1,5 +1,6 @@
 import type { IndexStatus, ProfileFile, ProfileOrder } from "@apply/shared";
 import { applicationsApi } from "./api/applications.ts";
+import { companiesApi } from "./api/companies.ts";
 import { contactsApi } from "./api/contacts.ts";
 import { cvsApi } from "./api/cvs.ts";
 import { emailDraftsApi } from "./api/email-drafts.ts";
@@ -11,8 +12,10 @@ import { profilesApi } from "./api/profiles.ts";
 import { quizApi } from "./api/quiz.ts";
 import { vacanciesApi } from "./api/vacancies.ts";
 
+export type { CompanyListQuery } from "./api/companies.ts";
 export type { GenerateHandlers } from "./api/cvs.ts";
 export { generateCv } from "./api/cvs.ts";
+export { ApiError } from "./api/http.ts";
 
 /** Cliente de la API: cada entidad vive en su archivo bajo `api/`; aquí solo se compone. */
 export const api = {
@@ -38,6 +41,7 @@ export const api = {
     rebuild: () => request<IndexStatus>("/index/rebuild", { method: "POST" }),
   },
   vacancies: vacanciesApi,
+  companies: companiesApi,
   cvs: cvsApi,
   applications: applicationsApi,
   contacts: contactsApi,

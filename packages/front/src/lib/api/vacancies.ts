@@ -1,8 +1,23 @@
-import type { MatchReport, Vacancy, VacancyChanges, VacancyManualFields } from "@apply/shared";
+import type {
+  MatchReport,
+  Vacancy,
+  VacancyChanges,
+  VacancyListQuery,
+  VacancyManualFields,
+} from "@apply/shared";
 import { json, request } from "./http.ts";
 
+function buildListUrl(query?: VacancyListQuery): string {
+  const params = new URLSearchParams();
+  if (query?.archived) params.set("archived", query.archived);
+  if (query?.sort) params.set("sort", query.sort);
+  if (query?.companyId) params.set("companyId", query.companyId);
+  const qs = params.toString();
+  return qs ? `/vacancies?${qs}` : "/vacancies";
+}
+
 export const vacanciesApi = {
-  list: () => request<Vacancy[]>("/vacancies"),
+  list: (query?: VacancyListQuery) => request<Vacancy[]>(buildListUrl(query)),
   get: (id: string) => request<Vacancy>(`/vacancies/${encodeURIComponent(id)}`),
   create: (
     input: {
@@ -17,5 +32,9 @@ export const vacanciesApi = {
   update: (id: string, fields: VacancyChanges) =>
     request<Vacancy>(`/vacancies/${id}`, { method: "PATCH", body: json(fields) }),
   remove: (id: string) => request(`/vacancies/${id}`, { method: "DELETE" }),
+  archive: (id: string) =>
+    request<Vacancy>(`/vacancies/${encodeURIComponent(id)}/archive`, { method: "POST" }),
+  unarchive: (id: string) =>
+    request<Vacancy>(`/vacancies/${encodeURIComponent(id)}/unarchive`, { method: "POST" }),
   match: (id: string) => request<MatchReport>(`/vacancies/${id}/match`),
 };

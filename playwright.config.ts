@@ -36,7 +36,7 @@ export default defineConfig({
     {
       name: "ui",
       testIgnore:
-        /(applications(-view)?|reply-detection|metrics|import-data|multi-profile)\.spec\.ts/,
+        /(applications(-view)?|reply-detection|metrics|import-data|multi-profile|companies-archive)\.spec\.ts/,
     },
     {
       name: "applications",
@@ -47,6 +47,12 @@ export default defineConfig({
     { name: "import", testMatch: /import-data\.spec\.ts/, dependencies: ["applications"] },
     // Flujo multi-perfil: crea un segundo perfil aislado después de la importación.
     { name: "multi-profile", testMatch: /multi-profile\.spec\.ts/, dependencies: ["import"] },
+    // Empresas y archivado de vacantes (#110): corre tras multi-profile sin interferir en datos previos.
+    {
+      name: "companies-archive",
+      testMatch: /companies-archive\.spec\.ts/,
+      dependencies: ["multi-profile"],
+    },
   ],
   webServer: [
     {
@@ -67,7 +73,7 @@ export default defineConfig({
       command: `npm run dev -w @apply/front -- --port ${WEB_PORT}`,
       url: `http://localhost:${WEB_PORT}`,
       // Gmail está oculto en la interfaz (features/gmail/gmail-enabled.ts); el e2e lo sigue probando.
-      env: { API_PORT: String(API_PORT), NEXT_PUBLIC_GMAIL: "1" },
+      env: { API_PORT: String(API_PORT), NEXT_PUBLIC_GMAIL: "1", NEXT_DIST_DIR: ".next/e2e" },
       reuseExistingServer: false,
       timeout: 60_000,
     },

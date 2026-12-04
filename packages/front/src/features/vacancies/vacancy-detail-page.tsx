@@ -1,12 +1,16 @@
 import type { CvMeta, MatchReport } from "@apply/shared";
 import {
+  AlertCircle,
+  Archive,
   ArrowLeft,
   BarChart3,
   Briefcase,
+  ExternalLink,
   FileText,
   History,
   type LucideIcon,
   Pencil,
+  RotateCcw,
   Trash2,
   Users,
 } from "lucide-react";
@@ -15,13 +19,15 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LoadFailure, LoadingBlock } from "@/components/load-state";
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
+import { Badge } from "@/components/reui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CvSection } from "@/features/cvs/cv-section";
 import { ContactsTab } from "@/features/process/contacts-tab";
 import { HistoryPanel } from "@/features/process/history-panel";
 import { VacancyStatusBadge } from "@/features/process/vacancy-status-badge";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
 import { MatchOverview } from "./match-overview";
 import { VacancyMeta } from "./vacancy-meta";
@@ -76,10 +82,16 @@ export function VacancyDetailPage({
   const { load, reload, update } = useLoad(fetcher);
   const [match, setMatch] = useState<MatchReport | null>(null);
   const [matching, setMatching] = useState(true);
+  const [archiving, setArchiving] = useState(false);
+  const [unarchiveConflict, setUnarchiveConflict] = useState<{
+    message: string;
+    existingVacancyId: string;
+  } | null>(null);
 
   useEffect(() => {
     setMatch(null);
     setMatching(true);
+    setUnarchiveConflict(null);
     api.vacancies
       .match(id)
       .then(setMatch)
@@ -122,6 +134,45 @@ export function VacancyDetailPage({
     }
   }
 
+  async function archive() {
+    if (archiving) return;
+    setArchiving(true);
+    setUnarchiveConflict(null);
+    try {
+      const updated = await api.vacancies.archive(vacancy.id);
+      update((d) => ({ ...d, vacancy: updated }));
+      toast.success("Vacante archivada");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setArchiving(false);
+    }
+  }
+
+  async function unarchive() {
+    if (archiving) return;
+    setArchiving(true);
+    setUnarchiveConflict(null);
+    try {
+      const updated = await api.vacancies.unarchive(vacancy.id);
+      update((d) => ({ ...d, vacancy: updated }));
+      toast.success("Vacante restaurada");
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409 && e.existingVacancyId) {
+        setUnarchiveConflict({
+          message: e.message,
+          existingVacancyId: e.existingVacancyId,
+        });
+      } else {
+        toast.error((e as Error).message);
+      }
+    } finally {
+      setArchiving(false);
+    }
+  }
+
+  const isArchived = vacancy.archivedAt !== null;
+
   const setCvs = (change: (cvs: CvMeta[]) => CvMeta[]) =>
     update((d) => ({ ...d, cvs: change(d.cvs) }));
 
@@ -133,17 +184,40 @@ export function VacancyDetailPage({
           <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2" data-id="vacancy-detail__title">
               <h2 className="text-2xl font-semibold tracking-tight">{vacancy.title}</h2>
+              {isArchived && <Badge variant="secondary">Archivada</Badge>}
               <VacancyStatusBadge status={vacancy.status} discardReason={vacancy.discardReason} />
             </div>
             <VacancyMeta vacancy={vacancy} />
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Link
               href={`/vacancies/${encodeURIComponent(vacancy.id)}/edit`}
               className={buttonVariants({ variant: "outline" })}
             >
               <Pencil /> Editar
             </Link>
+            {isArchived ? (
+              <Button
+                variant="outline"
+                disabled={archiving}
+                onClick={() => void unarchive()}
+                data-id="vacancy-detail__unarchive"
+              >
+                <RotateCcw aria-hidden="true" /> Restaurar
+              </Button>
+            ) : (
+              <ConfirmDialog
+                trigger={
+                  <Button variant="outline" disabled={archiving} data-id="vacancy-detail__archive">
+                    <Archive aria-hidden="true" /> Archivar
+                  </Button>
+                }
+                title={`¿Archivar la vacante "${vacancy.title}"?`}
+                description="Dejará de aparecer en el listado activo, pero sus postulaciones, historial y métricas se conservarán."
+                confirmLabel="Archivar vacante"
+                onConfirm={() => void archive()}
+              />
+            )}
             <ConfirmDialog
               trigger={
                 <Button variant="ghost">
@@ -157,6 +231,21 @@ export function VacancyDetailPage({
             />
           </div>
         </div>
+        {unarchiveConflict && (
+          <Alert variant="destructive" data-id="vacancy-detail__unarchive-conflict">
+            <AlertCircle aria-hidden="true" />
+            <AlertTitle>No se pudo restaurar la vacante</AlertTitle>
+            <AlertDescription className="flex flex-col gap-2">
+              <span>{unarchiveConflict.message}</span>
+              <Link
+                href={`/vacancies/${encodeURIComponent(unarchiveConflict.existingVacancyId)}`}
+                className="inline-flex items-center gap-1 underline underline-offset-2"
+              >
+                Abrir vacante activa <ExternalLink className="size-3.5" aria-hidden="true" />
+              </Link>
+            </AlertDescription>
+          </Alert>
+        )}
       </header>
 
       <Tabs value={tab} onValueChange={(next) => onSelectTab(parseDetailTab(String(next)))}>

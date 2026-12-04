@@ -74,6 +74,7 @@ export default defineConfig({
         "packages/back/companies/normalize.ts",
         "packages/back/companies/fields.ts",
         "packages/back/vacancies/manual-fields.ts",
+        "packages/back/vacancies/list-query.ts",
         "packages/back/vacancies/platform.ts",
         "packages/back/vacancies/posted-at.ts",
         "packages/back/vacancies/relative-date.ts",

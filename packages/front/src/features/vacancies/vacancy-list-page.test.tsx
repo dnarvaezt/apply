@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { vacancy } from "./fixtures";
 import { VacancyListPage } from "./vacancy-list-page";
@@ -108,5 +108,48 @@ describe("VacancyListPage (#73)", () => {
       "No se pudieron cargar las vacantes",
     );
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
+  });
+
+  it("permite filtrar Activas/Archivadas/Todas, ordenar y mantiene un único <Link> por VacancyCard (#110 AC-007, AC-008)", async () => {
+    const requestedUrls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        requestedUrls.push(url);
+        if (url.startsWith("/api/cvs")) return reply([]);
+        if (url.includes("archived=archived")) {
+          return reply([
+            vacancy({
+              id: "20",
+              title: "Staff Engineer",
+              company: "Nequi",
+              companyId: "3",
+              archivedAt: "2026-12-03T00:00:00.000Z",
+            }),
+          ]);
+        }
+        return reply([
+          vacancy({ id: "10", title: "Ingeniera Backend", company: "ACME", companyId: "1" }),
+        ]);
+      }),
+    );
+
+    render(<VacancyListPage />);
+    const cardLink = (await screen.findByText("Ingeniera Backend")).closest("a");
+    expect(cardLink?.getAttribute("href")).toBe("/vacancies/10");
+    // Ningún <a> anidado dentro de VacancyCard
+    expect(cardLink?.querySelectorAll("a").length).toBe(0);
+
+    fireEvent.change(screen.getByLabelText("Mostrar"), { target: { value: "archived" } });
+    expect(await screen.findByText("Staff Engineer")).toBeTruthy();
+    expect(screen.getByText("Archivada")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Orden"), { target: { value: "company" } });
+    await waitFor(() =>
+      expect(requestedUrls.some((u) => u === "/api/vacancies?archived=archived&sort=company")).toBe(
+        true,
+      ),
+    );
   });
 });

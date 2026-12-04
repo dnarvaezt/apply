@@ -45,13 +45,17 @@ export function resolveInitialProfile(
 
 /**
  * Destino de redirección al cambiar o crear perfil desde una ruta de detalle dependiente de entidad.
- * `/vacancies/new` permanece en su ruta; `/vacancies/:id*` vuelve a `/vacancies`; `/profile/:file` vuelve a `/profile`.
+ * `/vacancies/new` permanece en su ruta; `/vacancies/:id*` vuelve a `/vacancies`; `/companies/:id*`
+ * vuelve a `/companies`; `/profile/:file` vuelve a `/profile`.
  */
 export function profileSwitchRedirect(pathname: string): string | null {
   const normalized =
     pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
   if (normalized.startsWith("/vacancies/") && normalized !== "/vacancies/new") {
     return "/vacancies";
+  }
+  if (normalized.startsWith("/companies/")) {
+    return "/companies";
   }
   if (normalized.startsWith("/profile/")) {
     return "/profile";

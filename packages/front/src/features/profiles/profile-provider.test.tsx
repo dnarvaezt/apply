@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getActiveProfileId, setActiveProfileId } from "@/lib/api/http";
-import { PROFILE_COOKIE_NAME, readProfileCookie } from "./profile-cookie";
+import { PROFILE_COOKIE_NAME, profileSwitchRedirect, readProfileCookie } from "./profile-cookie";
 import { ProfileProvider, useProfile } from "./profile-provider";
 
 const replaceMock = vi.fn();
@@ -258,5 +258,12 @@ describe("ProfileProvider (AC-001)", () => {
     expect(replaceMock).toHaveBeenCalledWith("/vacancies");
     expect(localStorage.length).toBe(0);
     expect(window.location.search).toBe("");
+  });
+
+  it("profileSwitchRedirect redirige /companies/* a /companies (#110 AC-005)", () => {
+    expect(profileSwitchRedirect("/companies/42")).toBe("/companies");
+    expect(profileSwitchRedirect("/companies/42/")).toBe("/companies");
+    expect(profileSwitchRedirect("/companies")).toBeNull();
+    expect(profileSwitchRedirect("/companies/")).toBeNull();
   });
 });

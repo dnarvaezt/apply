@@ -3,8 +3,26 @@ import type { DiscardReason, VacancyStatus } from "./process.ts";
 export const VACANCY_MODALITIES = ["remote", "hybrid", "onsite"] as const;
 export type VacancyModality = (typeof VACANCY_MODALITIES)[number];
 
-export const VACANCY_SORTS = ["newest", "oldest", "posted_desc", "company_asc"] as const;
+/** Orden del listado (`GET /vacancies?sort=`); `recent` es el valor por defecto (#110). */
+export const VACANCY_SORTS = ["recent", "oldest", "company", "title", "status"] as const;
 export type VacancySort = (typeof VACANCY_SORTS)[number];
+
+/** Filtro de archivado del listado (`GET /vacancies?archived=`); `active` por defecto (#110). */
+export const VACANCY_ARCHIVED_FILTERS = ["active", "archived", "all"] as const;
+export type VacancyArchivedFilter = (typeof VACANCY_ARCHIVED_FILTERS)[number];
+
+/** Query de `GET /vacancies`; un campo ausente toma su valor por defecto. */
+export interface VacancyListQuery {
+  archived?: VacancyArchivedFilter;
+  sort?: VacancySort;
+  companyId?: string;
+}
+
+/** Cuerpo del `409` de `POST /vacancies/:id/unarchive`: otra vacante activa ya usa la URL. */
+export interface VacancyUnarchiveConflict {
+  error: string;
+  existingVacancyId: string;
+}
 
 export interface Vacancy {
   id: string;

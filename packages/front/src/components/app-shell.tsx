@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, Briefcase, CircleHelp, Mail, UserRound } from "lucide-react";
+import { BarChart3, Briefcase, Building2, CircleHelp, Mail, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -29,6 +29,7 @@ import { ProfileSwitcher } from "@/features/profiles/profile-switcher";
 const SECTIONS = [
   { href: "/profile", label: "Mi perfil", icon: UserRound },
   { href: "/vacancies", label: "Vacantes", icon: Briefcase },
+  { href: "/companies", label: "Empresas", icon: Building2 },
   { href: "/quiz", label: "Cuestionarios", icon: CircleHelp },
   { href: "/metrics", label: "Métricas", icon: BarChart3 },
   { href: "/gmail", label: "Gmail", icon: Mail },
