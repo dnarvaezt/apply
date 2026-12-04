@@ -71,7 +71,9 @@ test("AC-006: crear vacante, generar CV, editarlo, descargar el PDF y borrar amb
   await page.getByRole("tab", { name: "Editar" }).click();
   await expect(page.locator("textarea.font-mono")).toHaveValue(new RegExp(marker));
   await page.getByRole("tab", { name: "Vista previa" }).click();
-  await expect(page.getByText(marker)).toBeVisible();
+  await expect(
+    page.getByRole("tabpanel", { name: "Vista previa" }).getByText(marker),
+  ).toBeVisible();
 
   // Descargar el PDF (se regenera en la descarga) y comprobar que no queda en disco
   const downloadPromise = page.waitForEvent("download");

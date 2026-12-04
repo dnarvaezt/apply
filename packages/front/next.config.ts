@@ -11,6 +11,7 @@ const ownNetworkAddresses = Object.values(networkInterfaces())
   .flatMap((net) => (net && !net.internal ? [net.address] : []));
 
 const config: NextConfig = {
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",
   // @apply/shared se publica como TypeScript sin compilar.
   transpilePackages: ["@apply/shared"],
   allowedDevOrigins: ownNetworkAddresses,

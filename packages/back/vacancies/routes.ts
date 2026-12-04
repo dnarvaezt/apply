@@ -1,4 +1,4 @@
-import type { MatchReport, Vacancy } from "@apply/shared";
+import type { MatchReport, Vacancy, VacancyUnarchiveConflict } from "@apply/shared";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { ClaudeImage } from "../claude/cli.ts";
@@ -8,6 +8,7 @@ import { isHttpUrl } from "./http-url.ts";
 import { MAX_BODY_BYTES, parseVacancyImage } from "./image.ts";
 import type { ImageStore } from "./image-store.ts";
 import { canonicalVacancyUrl } from "./linkedin-url.ts";
+import { parseVacancyListQuery } from "./list-query.ts";
 import { parseManualFields, parseVacancyChanges } from "./manual-fields.ts";
 import { detectPlatform } from "./platform.ts";
 import { resolvePostedAt } from "./posted-at.ts";
@@ -45,7 +46,15 @@ export function vacancyRoutes({
 }: VacancyRoutesDeps) {
   return (
     new Hono()
-      .get("/vacancies", async (c) => c.json(await repo.list(c.get("profileId"))))
+      .get("/vacancies", async (c) => {
+        const filter = parseVacancyListQuery({
+          archived: c.req.query("archived"),
+          sort: c.req.query("sort"),
+          companyId: c.req.query("companyId"),
+        });
+        if (!filter.ok) return c.json({ error: filter.error }, 400);
+        return c.json(await repo.list(c.get("profileId"), filter.value));
+      })
 
       .post(
         "/vacancies",
@@ -153,6 +162,25 @@ export function vacancyRoutes({
         // Solo tras el commit del borrado dentro del perfil: si no pertenecía o falló, la imagen se conserva.
         if (removed) await imageStore.remove(id);
         return c.json({ ok: true });
+      })
+
+      /** Archiva sin borrar: proceso, postulaciones y métricas se conservan (#110). */
+      .post("/vacancies/:id/archive", async (c) => {
+        const vacancy = await repo.archive(c.req.param("id"), c.get("profileId"));
+        return vacancy ? c.json(vacancy) : c.json(NOT_FOUND, 404);
+      })
+
+      .post("/vacancies/:id/unarchive", async (c) => {
+        const result = await repo.unarchive(c.req.param("id"), c.get("profileId"));
+        if (result.status === "not_found") return c.json(NOT_FOUND, 404);
+        if (result.status === "conflict") {
+          const conflict: VacancyUnarchiveConflict = {
+            error: "Ya hay una vacante activa con la misma URL en este perfil",
+            existingVacancyId: result.existingVacancyId,
+          };
+          return c.json(conflict, 409);
+        }
+        return c.json(result.vacancy);
       })
 
       .get("/vacancies/:id/image", async (c) => {

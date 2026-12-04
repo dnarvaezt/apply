@@ -1,10 +1,12 @@
 import type { Vacancy, VacancyModality } from "@apply/shared";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, ne, type SQL, sql } from "drizzle-orm";
 import { companies, cvs, matchReports, platforms, vacancies } from "#db";
 import { upsertCompany } from "../companies/repository.ts";
 import type { Db, Executor } from "../db.ts";
 import { formatId, parseId } from "../ids.ts";
+import { isPgUniqueViolation } from "../pg-errors.ts";
 import { resolveDefaultProfileId } from "../profiles/repository.ts";
+import { DEFAULT_VACANCY_LIST_FILTER, type VacancyListFilter } from "./list-query.ts";
 import type { VacancyChanges } from "./manual-fields.ts";
 import { resolvePostedAt } from "./posted-at.ts";
 import { vacancySource } from "./source.ts";
@@ -24,6 +26,30 @@ export type NewVacancy = Omit<
   fromImage?: boolean;
   salary?: string | null;
   modality?: VacancyModality | null;
+};
+
+const SOURCE_URL_UNIQUE_CONSTRAINT = "vacancies_profile_source_url_uq";
+
+export type VacancyUnarchiveResult =
+  | { status: "ok"; vacancy: Vacancy }
+  | { status: "not_found" }
+  | { status: "conflict"; existingVacancyId: string };
+
+const ARCHIVED_CONDITION: Record<VacancyListFilter["archived"], SQL | undefined> = {
+  active: isNull(vacancies.archivedAt),
+  archived: isNotNull(vacancies.archivedAt),
+  all: undefined,
+};
+
+const NEWEST_FIRST = [desc(vacancies.createdAt), desc(vacancies.id)];
+
+/** `status` es un enum de Postgres declarado en el orden del flujo: ordenarlo sigue el proceso. */
+const ORDER_BY: Record<VacancyListFilter["sort"], SQL[]> = {
+  recent: NEWEST_FIRST,
+  oldest: [asc(vacancies.createdAt), asc(vacancies.id)],
+  company: [sql`lower(${companies.name}) ASC NULLS LAST`, ...NEWEST_FIRST],
+  title: [sql`lower(${vacancies.title}) ASC`, ...NEWEST_FIRST],
+  status: [asc(vacancies.status), ...NEWEST_FIRST],
 };
 
 const columns = {
@@ -147,14 +173,41 @@ export function createVacanciesRepository(db: Db) {
     return row ? toVacancy(row) : null;
   }
 
+  /** Vacante activa del perfil, distinta de `id`, que comparte la URL de `id`. */
+  async function findActiveWithSameUrl(id: number, profileId: number): Promise<number | null> {
+    const [archived] = await db
+      .select({ sourceUrl: vacancies.sourceUrl })
+      .from(vacancies)
+      .where(and(eq(vacancies.id, id), eq(vacancies.profileId, profileId)));
+    if (!archived?.sourceUrl) return null;
+    const [existing] = await db
+      .select({ id: vacancies.id })
+      .from(vacancies)
+      .where(
+        and(
+          eq(vacancies.profileId, profileId),
+          eq(vacancies.sourceUrl, archived.sourceUrl),
+          isNull(vacancies.archivedAt),
+          ne(vacancies.id, id),
+        ),
+      )
+      .limit(1);
+    return existing?.id ?? null;
+  }
+
   return {
     get,
 
-    /** Más recientes primero. */
-    async list(profileId: number): Promise<Vacancy[]> {
+    /** Vacantes del perfil filtradas por archivado y empresa (#110); por defecto activas y recientes. */
+    async list(
+      profileId: number,
+      filter: VacancyListFilter = DEFAULT_VACANCY_LIST_FILTER,
+    ): Promise<Vacancy[]> {
+      const conditions = [eq(vacancies.profileId, profileId), ARCHIVED_CONDITION[filter.archived]];
+      if (filter.companyId !== null) conditions.push(eq(vacancies.companyId, filter.companyId));
       const rows = await select()
-        .where(eq(vacancies.profileId, profileId))
-        .orderBy(desc(vacancies.createdAt), desc(vacancies.id));
+        .where(and(...conditions))
+        .orderBy(...ORDER_BY[filter.sort]);
       return rows.map(toVacancy);
     },
 
@@ -237,6 +290,46 @@ export function createVacanciesRepository(db: Db) {
           .where(and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)));
         return true;
       });
+    },
+
+    /**
+     * Archiva la vacante del perfil sin tocar su proceso, postulaciones ni métricas (#110).
+     * Idempotente: `COALESCE` conserva la primera fecha. `null` si no pertenece al perfil.
+     */
+    async archive(id: string, profileId: number): Promise<Vacancy | null> {
+      const numeric = parseId(id);
+      if (numeric === null) return null;
+      const [updated] = await db
+        .update(vacancies)
+        .set({ archivedAt: sql`COALESCE(${vacancies.archivedAt}, NOW())` })
+        .where(and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)))
+        .returning({ id: vacancies.id });
+      return updated ? get(id, profileId) : null;
+    },
+
+    /**
+     * Restaura la vacante del perfil. Si otra vacante activa ya usa su URL, el índice único
+     * parcial rechaza el UPDATE (`23505`): se captura fuera de transacción, así la consulta de la
+     * vacante existente no corre sobre una transacción abortada.
+     */
+    async unarchive(id: string, profileId: number): Promise<VacancyUnarchiveResult> {
+      const numeric = parseId(id);
+      if (numeric === null) return { status: "not_found" };
+      try {
+        const [updated] = await db
+          .update(vacancies)
+          .set({ archivedAt: null })
+          .where(and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)))
+          .returning({ id: vacancies.id });
+        if (!updated) return { status: "not_found" };
+      } catch (err) {
+        if (!isPgUniqueViolation(err, SOURCE_URL_UNIQUE_CONSTRAINT)) throw err;
+        const existingId = await findActiveWithSameUrl(numeric, profileId);
+        if (existingId === null) throw err;
+        return { status: "conflict", existingVacancyId: formatId(existingId) };
+      }
+      const vacancy = await get(id, profileId);
+      return vacancy ? { status: "ok", vacancy } : { status: "not_found" };
     },
   };
 }

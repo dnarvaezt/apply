@@ -7,6 +7,7 @@ import {
   MapPin,
   TrendingUp,
 } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 const LANGUAGE_LABEL: Record<Vacancy["language"], string> = { es: "Español", en: "Inglés" };
@@ -23,7 +24,17 @@ export function VacancyMeta({ vacancy }: { vacancy: Vacancy }) {
       data-id="vacancy-meta"
     >
       <MetaItem icon={Building2}>
-        <span className="font-medium text-foreground">{vacancy.company}</span>
+        {vacancy.companyId !== null ? (
+          <Link
+            href={`/companies/${encodeURIComponent(vacancy.companyId)}`}
+            className="font-medium text-foreground underline underline-offset-2"
+            data-id="vacancy-meta__company-link"
+          >
+            {vacancy.company}
+          </Link>
+        ) : (
+          <span className="font-medium text-foreground">{vacancy.company}</span>
+        )}
       </MetaItem>
       {vacancy.location && <MetaItem icon={MapPin}>{vacancy.location}</MetaItem>}
       {vacancy.seniority && <MetaItem icon={TrendingUp}>{vacancy.seniority}</MetaItem>}

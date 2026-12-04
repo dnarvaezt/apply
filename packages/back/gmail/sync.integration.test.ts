@@ -149,6 +149,23 @@ describe("sincronización de respuestas con Gmail (#22)", () => {
     expect((await applications().get(sent.applicationId, profileId))?.status).toBe("contacted");
   });
 
+  it("#110 AC-003: la respuesta de una vacante archivada se sigue registrando", async () => {
+    const sent = await sentApplication();
+    expect(
+      await createVacanciesRepository(iso.db).archive(sent.vacancyId, profileId),
+    ).not.toBeNull();
+    google.inbox.push({
+      id: "reply-archived",
+      threadId: sent.threadId,
+      from: "laura@acme.example",
+      internalDate: sent.sentAt.getTime() + MINUTE,
+    });
+
+    expect(await syncWith(gmail).run()).toMatchObject({ state: "synced", recorded: 1 });
+    expect(await autoEvents(sent.applicationId)).toHaveLength(1);
+    expect((await applications().get(sent.applicationId, profileId))?.status).toBe("contacted");
+  });
+
   it("AC-002: sincronizar otra vez con los mismos mensajes no crea eventos nuevos", async () => {
     const sent = await sentApplication();
     google.inbox.push({

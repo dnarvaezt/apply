@@ -1,7 +1,7 @@
 import type { CvDoc, MatchReport, Profile } from "@apply/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getActiveProfileId, profileHeaders, setActiveProfileId } from "./api/http.ts";
-import { api, download, generateCv } from "./api.ts";
+import { ApiError, api, download, generateCv } from "./api.ts";
 
 afterEach(() => {
   setActiveProfileId(null);
@@ -361,5 +361,129 @@ describe("api.profiles y propagación X-Profile-Id (AC-002)", () => {
 
     stubFetch(new Response("boom", { status: 500 }));
     await expect(download("/api/cvs/c1/pdf", "fallback.pdf")).rejects.toThrow("Error 500");
+  });
+});
+
+describe("ApiError, api.companies y api.vacancies (#110 AC-004)", () => {
+  it("ApiError preserva Error, message, status y campos de conflicto de empresas y vacantes", async () => {
+    stubFetch(
+      jsonResponse(
+        {
+          error: "Ya existe una empresa archivada con ese nombre en este perfil",
+          existingId: "7",
+          archived: true,
+        },
+        409,
+      ),
+    );
+    const companyErr = await api.companies.create({ name: "ACME" }).catch((e: unknown) => e);
+    expect(companyErr).toBeInstanceOf(Error);
+    expect(companyErr).toBeInstanceOf(ApiError);
+    expect(companyErr).toMatchObject({
+      name: "ApiError",
+      message: "Ya existe una empresa archivada con ese nombre en este perfil",
+      status: 409,
+      existingId: "7",
+      archived: true,
+      existingVacancyId: undefined,
+    });
+
+    stubFetch(
+      jsonResponse(
+        {
+          error: "Ya hay una vacante activa con la misma URL en este perfil",
+          existingVacancyId: "12",
+        },
+        409,
+      ),
+    );
+    const vacancyErr = await api.vacancies.unarchive("15").catch((e: unknown) => e);
+    expect(vacancyErr).toBeInstanceOf(ApiError);
+    expect(vacancyErr).toMatchObject({
+      message: "Ya hay una vacante activa con la misma URL en este perfil",
+      status: 409,
+      existingVacancyId: "12",
+      existingId: undefined,
+      archived: undefined,
+    });
+
+    stubFetch(
+      jsonResponse(
+        { error: "Error de prueba", existingId: 99, archived: "si", existingVacancyId: 1 },
+        400,
+      ),
+    );
+    const badTypesErr = await api.companies.list().catch((e: unknown) => e);
+    expect(badTypesErr).toBeInstanceOf(ApiError);
+    expect(badTypesErr).toMatchObject({
+      status: 400,
+      existingId: undefined,
+      archived: undefined,
+      existingVacancyId: undefined,
+    });
+  });
+
+  it("api.companies construye querystrings, codifica ids y envía verbos y payloads", async () => {
+    const fetchMock = stubFetch(() => jsonResponse({}));
+    await api.companies.list();
+    await api.companies.list({});
+    await api.companies.list({ archived: "archived", q: "  acme  " });
+    await api.companies.list({ archived: "all", q: "   " });
+    await api.companies.get("c 1");
+    await api.companies.create({ name: "ACME", sector: "Tech" });
+    await api.companies.update("c 1", { location: "Remoto", notes: null });
+    await api.companies.archive("c 1");
+    await api.companies.unarchive("c 1");
+
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit | undefined][];
+    expect(calls.map(([u, i]) => `${i?.method ?? "GET"} ${u}`)).toEqual([
+      "GET /api/companies",
+      "GET /api/companies",
+      "GET /api/companies?archived=archived&q=acme",
+      "GET /api/companies?archived=all",
+      "GET /api/companies/c%201",
+      "POST /api/companies",
+      "PATCH /api/companies/c%201",
+      "POST /api/companies/c%201/archive",
+      "POST /api/companies/c%201/unarchive",
+    ]);
+    expect(calls[5][1]?.body).toBe(JSON.stringify({ name: "ACME", sector: "Tech" }));
+    expect(calls[6][1]?.body).toBe(JSON.stringify({ location: "Remoto", notes: null }));
+  });
+
+  it("api.vacancies soporta list(query), archive y unarchive", async () => {
+    const fetchMock = stubFetch(() => jsonResponse({}));
+    await api.vacancies.list();
+    await api.vacancies.list({});
+    await api.vacancies.list({ archived: "archived", sort: "company", companyId: "9" });
+    await api.vacancies.list({ sort: "oldest" });
+    await api.vacancies.archive("v 1");
+    await api.vacancies.unarchive("v 1");
+
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit | undefined][];
+    expect(calls.map(([u, i]) => `${i?.method ?? "GET"} ${u}`)).toEqual([
+      "GET /api/vacancies",
+      "GET /api/vacancies",
+      "GET /api/vacancies?archived=archived&sort=company&companyId=9",
+      "GET /api/vacancies?sort=oldest",
+      "POST /api/vacancies/v%201/archive",
+      "POST /api/vacancies/v%201/unarchive",
+    ]);
+  });
+
+  it("api.profile soporta rename, order y setOrder", async () => {
+    const fetchMock = stubFetch(() => jsonResponse({}));
+    await api.profile.rename("a b.md", "c.md");
+    await api.profile.order();
+    await api.profile.setOrder({ mode: "custom", order: ["c.md"] });
+
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit | undefined][];
+    expect(calls.map(([u, i]) => `${i?.method ?? "GET"} ${u}`)).toEqual([
+      "POST /api/profile/a%20b.md/rename",
+      "GET /api/profile-order",
+      "PUT /api/profile-order",
+    ]);
+    expect(calls[0][1]?.body).toBe(JSON.stringify({ to: "c.md" }));
+    expect(calls[2][1]?.body).toBe(JSON.stringify({ mode: "custom", order: ["c.md"] }));
   });
 });

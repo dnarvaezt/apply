@@ -1,9 +1,16 @@
-import { VACANCY_STATUSES, type VacancyStatus } from "@apply/shared";
+import {
+  VACANCY_SORTS,
+  VACANCY_STATUSES,
+  type VacancyArchivedFilter,
+  type VacancySort,
+  type VacancyStatus,
+} from "@apply/shared";
 import { Briefcase, FileText, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { LoadFailure, LoadingBlock } from "@/components/load-state";
+import { Badge } from "@/components/reui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelectOption } from "@/components/ui/native-select";
@@ -14,10 +21,13 @@ import { api } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
 import { matchesSearch, matchesStatus, toVacancyRows, type VacancyRow } from "./vacancy-rows";
 
-async function fetchRows() {
-  const [vacancies, cvs] = await Promise.all([api.vacancies.list(), api.cvs.list()]);
-  return toVacancyRows(vacancies, cvs);
-}
+const SORT_LABEL: Record<VacancySort, string> = {
+  recent: "Más recientes",
+  oldest: "Más antiguas",
+  company: "Empresa (A-Z)",
+  title: "Título (A-Z)",
+  status: "Estado",
+};
 
 const NEW_VACANCY = (
   <Link href="/vacancies/new" className={buttonVariants()}>
@@ -25,12 +35,19 @@ const NEW_VACANCY = (
   </Link>
 );
 
-/** Todas las vacantes ingresadas, con su estado y sus CVs; buscables por título o empresa y filtrables por estado. */
+/** Todas las vacantes ingresadas, con filtros de archivado/estado, ordenamiento y sus CVs. */
 export function VacancyListPage() {
-  const fetcher = useCallback(fetchRows, []);
-  const { load, reload } = useLoad(fetcher);
+  const [archived, setArchived] = useState<VacancyArchivedFilter>("active");
+  const [sort, setSort] = useState<VacancySort>("recent");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<VacancyStatus | "">("");
+
+  const fetcher = useCallback(async () => {
+    const queryParams = archived === "active" && sort === "recent" ? undefined : { archived, sort };
+    const [vacancies, cvs] = await Promise.all([api.vacancies.list(queryParams), api.cvs.list()]);
+    return toVacancyRows(vacancies, cvs);
+  }, [archived, sort]);
+  const { load, reload } = useLoad(fetcher);
 
   return (
     <div className="flex flex-col gap-6" data-id="vacancy-list">
@@ -46,6 +63,31 @@ export function VacancyListPage() {
         {NEW_VACANCY}
       </header>
 
+      <div className="flex flex-wrap items-end gap-3" data-id="vacancy-list__archive-controls">
+        <SelectField
+          id="vacancy-archived-filter"
+          label="Mostrar"
+          value={archived}
+          onChange={(next) => setArchived(next as VacancyArchivedFilter)}
+        >
+          <NativeSelectOption value="active">Activas</NativeSelectOption>
+          <NativeSelectOption value="archived">Archivadas</NativeSelectOption>
+          <NativeSelectOption value="all">Todas</NativeSelectOption>
+        </SelectField>
+        <SelectField
+          id="vacancy-sort-select"
+          label="Orden"
+          value={sort}
+          onChange={(next) => setSort(next as VacancySort)}
+        >
+          {VACANCY_SORTS.map((option) => (
+            <NativeSelectOption key={option} value={option}>
+              {SORT_LABEL[option]}
+            </NativeSelectOption>
+          ))}
+        </SelectField>
+      </div>
+
       {load.state === "loading" && <LoadingBlock label="Cargando vacantes…" />}
       {load.state === "error" && (
         <LoadFailure
@@ -56,10 +98,16 @@ export function VacancyListPage() {
       )}
       {load.state === "ready" &&
         (load.data.length === 0 ? (
-          <EmptyState title="Aún no hay vacantes">
-            <p className="mb-3">Pega una vacante, su URL o una captura y Claude la analiza.</p>
-            {NEW_VACANCY}
-          </EmptyState>
+          archived === "archived" ? (
+            <EmptyState title="No hay vacantes archivadas">
+              Cuando archives una vacante aparecerá aquí para que puedas consultarla o restaurarla.
+            </EmptyState>
+          ) : (
+            <EmptyState title="Aún no hay vacantes">
+              <p className="mb-3">Pega una vacante, su URL o una captura y Claude la analiza.</p>
+              {NEW_VACANCY}
+            </EmptyState>
+          )
         ) : (
           <VacancyGrid
             rows={load.data}
@@ -145,7 +193,10 @@ function VacancyCard({ row: { vacancy, cvCount } }: { row: VacancyRow }) {
               <Briefcase className="size-3.5 shrink-0" /> {vacancy.company}
             </p>
           </div>
-          <VacancyStatusBadge status={vacancy.status} discardReason={vacancy.discardReason} />
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {vacancy.archivedAt && <Badge variant="secondary">Archivada</Badge>}
+            <VacancyStatusBadge status={vacancy.status} discardReason={vacancy.discardReason} />
+          </div>
         </div>
         <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {vacancy.location && <span>{vacancy.location}</span>}
