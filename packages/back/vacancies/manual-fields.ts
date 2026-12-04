@@ -1,3 +1,4 @@
+import { canonicalVacancyUrl, VACANCY_MODALITIES, type VacancyModality } from "@apply/shared";
 import { z } from "zod";
 import { isHttpUrl } from "./http-url.ts";
 import { parseAbsoluteDate } from "./posted-at.ts";
@@ -10,13 +11,30 @@ export interface ManualFields {
   postedAt?: Date | null;
 }
 
-/** Lo que el usuario corrige al editar la vacante (#73): los campos manuales y los extraídos. */
+/** Lo que el usuario corrige al editar la vacante (#73, #111): campos manuales y extraídos. */
 export interface VacancyChanges extends ManualFields {
   title?: string;
   company?: string;
   location?: string | null;
   seniority?: string | null;
+  salary?: string | null;
+  modality?: VacancyModality | null;
+  sourceUrl?: string | null;
   summary?: string;
+}
+
+/** Entrada validada para el alta manual sin IA (`POST /vacancies` con `mode: "manual"`, #111). */
+export interface ManualCreateVacancy extends ManualFields {
+  title: string;
+  company: string;
+  location: string | null;
+  seniority: string | null;
+  salary: string | null;
+  modality: VacancyModality | null;
+  sourceUrl: string | null;
+  language: "es" | "en";
+  summary: string;
+  rawText: string;
 }
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -30,6 +48,21 @@ const optionalText = blankToNull(z.string().max(200));
 
 const profileUrl = blankToNull(z.string()).refine((v) => v === null || isHttpUrl(v), {
   message: "posterProfileUrl debe ser una URL http o https",
+});
+
+const sourceUrl = blankToNull(z.string().max(500))
+  .refine((v) => v === null || isHttpUrl(v), {
+    message: "sourceUrl debe ser una URL http o https",
+  })
+  .transform((v) => (v === null ? null : canonicalVacancyUrl(v)));
+
+const modality = blankToNull(z.string()).transform((v, ctx): VacancyModality | null => {
+  if (v === null) return null;
+  if (!(VACANCY_MODALITIES as readonly string[]).includes(v)) {
+    ctx.addIssue({ code: "custom", message: "modality debe ser remote, hybrid o onsite" });
+    return null;
+  }
+  return v as VacancyModality;
 });
 
 const postedAt = blankToNull(z.string()).transform((v, ctx) => {
@@ -57,7 +90,27 @@ const changesSchema = z.object({
   company: requiredText("La empresa no puede estar vacía").optional(),
   location: optionalText.optional(),
   seniority: optionalText.optional(),
+  salary: optionalText.optional(),
+  modality: modality.optional(),
+  sourceUrl: sourceUrl.optional(),
   summary: z.string().max(4000).trim().optional(),
+});
+
+const manualCreateSchema = z.object({
+  ...manualShape,
+  title: requiredText("El título es obligatorio"),
+  company: z
+    .union([z.string().max(200), z.null()])
+    .optional()
+    .transform((v) => (v ? v.trim() : "")),
+  location: optionalText.optional().default(null),
+  seniority: optionalText.optional().default(null),
+  salary: optionalText.optional().default(null),
+  modality: modality.optional().default(null),
+  sourceUrl: sourceUrl.optional().default(null),
+  language: z.enum(["es", "en"]).optional().default("es"),
+  summary: z.string().max(4000).trim().optional().default(""),
+  rawText: z.string().max(20000).trim().optional().default(""),
 });
 
 function parseWith<T>(target: z.ZodType<T>, input: unknown): Parsed<T> {
@@ -73,7 +126,12 @@ export function parseManualFields(input: unknown): ParsedManualFields {
   return parseWith(schema, input);
 }
 
-/** Valida la edición de la vacante (`PATCH`): campos manuales más título, empresa y resumen. */
+/** Valida la edición de la vacante (`PATCH`): campos manuales más título, empresa, salario, modalidad, URL y resumen. */
 export function parseVacancyChanges(input: unknown): Parsed<VacancyChanges> {
   return parseWith(changesSchema, input);
+}
+
+/** Validador separado para el alta manual sin IA (`POST /vacancies` con `mode: "manual"`, #111). */
+export function parseManualCreateVacancy(input: unknown): Parsed<ManualCreateVacancy> {
+  return parseWith(manualCreateSchema, input);
 }

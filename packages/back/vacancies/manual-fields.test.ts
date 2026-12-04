@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseManualFields, parseVacancyChanges } from "./manual-fields.ts";
+import {
+  parseManualCreateVacancy,
+  parseManualFields,
+  parseVacancyChanges,
+} from "./manual-fields.ts";
 
 const ok = (input: unknown) => {
   const r = parseManualFields(input);
@@ -134,5 +138,113 @@ describe("parseVacancyChanges (#73)", () => {
 
   it("parseManualFields no acepta título ni empresa: el alta no los sobrescribe", () => {
     expect(ok({ title: "x", company: "y", posterName: "Ana" })).toEqual({ posterName: "Ana" });
+  });
+
+  it("acepta salary, modality y normaliza sourceUrl con canonicalVacancyUrl (#111 AC-002)", () => {
+    expect(
+      changes({
+        salary: " USD 5k - 6k ",
+        modality: "remote",
+        sourceUrl: " https://www.linkedin.com/jobs/search/?currentJobId=123456&trk=abc ",
+      }),
+    ).toEqual({
+      salary: "USD 5k - 6k",
+      modality: "remote",
+      sourceUrl: "https://www.linkedin.com/jobs/view/123456/",
+    });
+    expect(changes({ salary: "  ", modality: "", sourceUrl: "" })).toEqual({
+      salary: null,
+      modality: null,
+      sourceUrl: null,
+    });
+    expect(changes({ modality: null, sourceUrl: null })).toEqual({
+      modality: null,
+      sourceUrl: null,
+    });
+    expect(parseVacancyChanges({ modality: "presencial" })).toEqual({
+      ok: false,
+      error: "modality debe ser remote, hybrid o onsite",
+    });
+    expect(parseVacancyChanges({ sourceUrl: "javascript:alert(1)" })).toEqual({
+      ok: false,
+      error: "sourceUrl debe ser una URL http o https",
+    });
+  });
+});
+
+describe("parseManualCreateVacancy (#111 AC-001, AC-002)", () => {
+  it("valida título obligatorio, company opcional y normaliza salary, modality y sourceUrl", () => {
+    const parsed = parseManualCreateVacancy({
+      mode: "manual",
+      title: "  Staff Backend ",
+      company: "  ",
+      location: " Remoto ",
+      seniority: " Senior ",
+      salary: " USD 7k ",
+      modality: "hybrid",
+      sourceUrl: "https://www.linkedin.com/jobs/collections/?currentJobId=987654",
+      language: "en",
+      summary: " Diseñar plataforma. ",
+      rawText: " Texto completo ",
+      posterName: " Ana ",
+      postedAt: "2026-04-01",
+    });
+    expect(parsed).toEqual({
+      ok: true,
+      value: {
+        title: "Staff Backend",
+        company: "",
+        location: "Remoto",
+        seniority: "Senior",
+        salary: "USD 7k",
+        modality: "hybrid",
+        sourceUrl: "https://www.linkedin.com/jobs/view/987654/",
+        language: "en",
+        summary: "Diseñar plataforma.",
+        rawText: "Texto completo",
+        posterName: "Ana",
+        postedAt: new Date("2026-04-01T00:00:00.000Z"),
+      },
+    });
+  });
+
+  it("aplica defaults cuando solo llega title", () => {
+    expect(parseManualCreateVacancy({ mode: "manual", title: "Dev" })).toEqual({
+      ok: true,
+      value: {
+        title: "Dev",
+        company: "",
+        location: null,
+        seniority: null,
+        salary: null,
+        modality: null,
+        sourceUrl: null,
+        language: "es",
+        summary: "",
+        rawText: "",
+      },
+    });
+  });
+
+  it("rechaza título vacío, modalidad inválida, URL inválida e idioma inválido", () => {
+    expect(parseManualCreateVacancy({ mode: "manual", title: "  " })).toEqual({
+      ok: false,
+      error: "El título es obligatorio",
+    });
+    expect(parseManualCreateVacancy({ mode: "manual", title: "Dev", modality: "invalid" })).toEqual(
+      {
+        ok: false,
+        error: "modality debe ser remote, hybrid o onsite",
+      },
+    );
+    expect(
+      parseManualCreateVacancy({ mode: "manual", title: "Dev", sourceUrl: "ftp://x" }),
+    ).toEqual({
+      ok: false,
+      error: "sourceUrl debe ser una URL http o https",
+    });
+    expect(parseManualCreateVacancy({ mode: "manual", title: "Dev", language: "fr" }).ok).toBe(
+      false,
+    );
   });
 });

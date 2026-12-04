@@ -459,6 +459,13 @@ describe("ApiError, api.companies y api.vacancies (#110 AC-004)", () => {
     await api.vacancies.list({ sort: "oldest" });
     await api.vacancies.archive("v 1");
     await api.vacancies.unarchive("v 1");
+    await api.vacancies.create({
+      mode: "manual",
+      title: "Staff Backend",
+      salary: "USD 7k",
+      modality: "remote",
+      sourceUrl: "https://example.com/j",
+    });
 
     const calls = fetchMock.mock.calls as unknown as [string, RequestInit | undefined][];
     expect(calls.map(([u, i]) => `${i?.method ?? "GET"} ${u}`)).toEqual([
@@ -468,7 +475,17 @@ describe("ApiError, api.companies y api.vacancies (#110 AC-004)", () => {
       "GET /api/vacancies?sort=oldest",
       "POST /api/vacancies/v%201/archive",
       "POST /api/vacancies/v%201/unarchive",
+      "POST /api/vacancies",
     ]);
+    expect(calls[6][1]?.body).toBe(
+      JSON.stringify({
+        mode: "manual",
+        title: "Staff Backend",
+        salary: "USD 7k",
+        modality: "remote",
+        sourceUrl: "https://example.com/j",
+      }),
+    );
   });
 
   it("api.profile soporta rename, order y setOrder", async () => {

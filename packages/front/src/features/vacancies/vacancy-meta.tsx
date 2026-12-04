@@ -1,14 +1,17 @@
 import type { Vacancy } from "@apply/shared";
 import {
+  Banknote,
   Building2,
   ExternalLink,
   Languages,
+  Laptop,
   type LucideIcon,
   MapPin,
   TrendingUp,
 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { MODALITY_LABEL } from "./vacancy-form";
 
 const LANGUAGE_LABEL: Record<Vacancy["language"], string> = { es: "Español", en: "Inglés" };
 
@@ -23,20 +26,24 @@ export function VacancyMeta({ vacancy }: { vacancy: Vacancy }) {
       aria-label="Datos de la vacante"
       data-id="vacancy-meta"
     >
-      <MetaItem icon={Building2}>
-        {vacancy.companyId !== null ? (
-          <Link
-            href={`/companies/${encodeURIComponent(vacancy.companyId)}`}
-            className="font-medium text-foreground underline underline-offset-2"
-            data-id="vacancy-meta__company-link"
-          >
-            {vacancy.company}
-          </Link>
-        ) : (
-          <span className="font-medium text-foreground">{vacancy.company}</span>
-        )}
-      </MetaItem>
+      {(vacancy.companyId !== null || vacancy.company) && (
+        <MetaItem icon={Building2}>
+          {vacancy.companyId !== null ? (
+            <Link
+              href={`/companies/${encodeURIComponent(vacancy.companyId)}`}
+              className="font-medium text-foreground underline underline-offset-2"
+              data-id="vacancy-meta__company-link"
+            >
+              {vacancy.company}
+            </Link>
+          ) : (
+            <span className="font-medium text-foreground">{vacancy.company}</span>
+          )}
+        </MetaItem>
+      )}
       {vacancy.location && <MetaItem icon={MapPin}>{vacancy.location}</MetaItem>}
+      {vacancy.modality && <MetaItem icon={Laptop}>{MODALITY_LABEL[vacancy.modality]}</MetaItem>}
+      {vacancy.salary && <MetaItem icon={Banknote}>{vacancy.salary}</MetaItem>}
       {vacancy.seniority && <MetaItem icon={TrendingUp}>{vacancy.seniority}</MetaItem>}
       <MetaItem icon={Languages}>{LANGUAGE_LABEL[vacancy.language]}</MetaItem>
       <li className="inline-flex items-center">
