@@ -18,4 +18,10 @@ describe("VacancyMeta (#110 AC-007)", () => {
     expect(screen.getByText("Confidencial")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Confidencial" })).toBeNull();
   });
+
+  it("muestra salario y modalidad cuando están presentes (#111 AC-007)", () => {
+    render(<VacancyMeta vacancy={vacancy({ salary: "USD 6k - 7k", modality: "hybrid" })} />);
+    expect(screen.getByText("USD 6k - 7k")).toBeTruthy();
+    expect(screen.getByText("Híbrido")).toBeTruthy();
+  });
 });

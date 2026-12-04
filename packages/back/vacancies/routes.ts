@@ -9,10 +9,14 @@ import { MAX_BODY_BYTES, parseVacancyImage } from "./image.ts";
 import type { ImageStore } from "./image-store.ts";
 import { canonicalVacancyUrl } from "./linkedin-url.ts";
 import { parseVacancyListQuery } from "./list-query.ts";
-import { parseManualFields, parseVacancyChanges } from "./manual-fields.ts";
+import {
+  parseManualCreateVacancy,
+  parseManualFields,
+  parseVacancyChanges,
+} from "./manual-fields.ts";
 import { detectPlatform } from "./platform.ts";
 import { resolvePostedAt } from "./posted-at.ts";
-import type { VacanciesRepository } from "./repository.ts";
+import { type VacanciesRepository, VacancyUrlConflictError } from "./repository.ts";
 
 export interface VacancyRoutesDeps {
   repo: VacanciesRepository;
@@ -30,6 +34,13 @@ export interface VacancyRoutesDeps {
 }
 
 const NOT_FOUND = { error: "Vacante no encontrada" };
+
+function urlConflictPayload(existingVacancyId: string): VacancyUnarchiveConflict {
+  return {
+    error: "Ya hay una vacante activa con la misma URL en este perfil",
+    existingVacancyId,
+  };
+}
 
 async function readBody(c: { req: { json: () => Promise<unknown> } }): Promise<unknown> {
   return c.req.json().catch(() => null);
@@ -65,6 +76,55 @@ export function vacancyRoutes({
         }),
         async (c) => {
           const body = await readBody(c);
+          if (
+            typeof body === "object" &&
+            body !== null &&
+            (body as { mode?: unknown }).mode === "manual"
+          ) {
+            const parsed = parseManualCreateVacancy(body);
+            if (!parsed.ok) return c.json({ error: parsed.error }, 400);
+            const createdAt = new Date();
+            const posted = resolvePostedAt(
+              { manual: parsed.value.postedAt ?? undefined },
+              createdAt,
+            );
+            try {
+              const vacancy = await repo.create(
+                {
+                  manual: true,
+                  title: parsed.value.title,
+                  company: parsed.value.company,
+                  location: parsed.value.location,
+                  seniority: parsed.value.seniority,
+                  salary: parsed.value.salary,
+                  modality: parsed.value.modality,
+                  sourceUrl: parsed.value.sourceUrl,
+                  language: parsed.value.language,
+                  summary: parsed.value.summary,
+                  rawText: parsed.value.rawText,
+                  mustHave: [],
+                  niceToHave: [],
+                  responsibilities: [],
+                  keywords: [],
+                  platform: detectPlatform(parsed.value.sourceUrl, parsed.value.rawText),
+                  posterName: parsed.value.posterName ?? null,
+                  posterTitle: parsed.value.posterTitle ?? null,
+                  posterProfileUrl: parsed.value.posterProfileUrl ?? null,
+                  postedAt: posted.postedAt?.toISOString() ?? null,
+                  postedAtPrecision: posted.precision,
+                },
+                c.get("profileId"),
+                createdAt,
+              );
+              return c.json(vacancy);
+            } catch (err) {
+              if (err instanceof VacancyUrlConflictError) {
+                return c.json(urlConflictPayload(err.existingVacancyId), 409);
+              }
+              throw err;
+            }
+          }
+
           const manual = parseManualFields(body);
           if (!manual.ok) return c.json({ error: manual.error }, 400);
           const {
@@ -120,24 +180,32 @@ export function vacancyRoutes({
             },
             createdAt,
           );
-          const vacancy = await repo.create(
-            {
-              ...extracted,
-              sourceUrl: url,
-              fromImage,
-              rawText,
-              company: page?.company ?? extracted.company,
-              platform: detectPlatform(url, rawText),
-              // Al crear, un campo manual vacío no borra lo extraído: solo un valor lo reemplaza.
-              posterName: manual.value.posterName ?? extracted.posterName,
-              posterTitle: manual.value.posterTitle ?? extracted.posterTitle,
-              posterProfileUrl: manual.value.posterProfileUrl ?? null,
-              postedAt: posted.postedAt?.toISOString() ?? null,
-              postedAtPrecision: posted.precision,
-            },
-            c.get("profileId"),
-            createdAt,
-          );
+          let vacancy: Vacancy;
+          try {
+            vacancy = await repo.create(
+              {
+                ...extracted,
+                sourceUrl: url,
+                fromImage,
+                rawText,
+                company: page?.company ?? extracted.company,
+                platform: detectPlatform(url, rawText),
+                // Al crear, un campo manual vacío no borra lo extraído: solo un valor lo reemplaza.
+                posterName: manual.value.posterName ?? extracted.posterName,
+                posterTitle: manual.value.posterTitle ?? extracted.posterTitle,
+                posterProfileUrl: manual.value.posterProfileUrl ?? null,
+                postedAt: posted.postedAt?.toISOString() ?? null,
+                postedAtPrecision: posted.precision,
+              },
+              c.get("profileId"),
+              createdAt,
+            );
+          } catch (err) {
+            if (err instanceof VacancyUrlConflictError) {
+              return c.json(urlConflictPayload(err.existingVacancyId), 409);
+            }
+            throw err;
+          }
           if (imageToStore) await imageStore.save(vacancy.id, imageToStore);
           return c.json(vacancy);
         },
@@ -152,8 +220,15 @@ export function vacancyRoutes({
       .patch("/vacancies/:id", async (c) => {
         const changes = parseVacancyChanges(await readBody(c));
         if (!changes.ok) return c.json({ error: changes.error }, 400);
-        const vacancy = await repo.update(c.req.param("id"), changes.value, c.get("profileId"));
-        return vacancy ? c.json(vacancy) : c.json(NOT_FOUND, 404);
+        try {
+          const vacancy = await repo.update(c.req.param("id"), changes.value, c.get("profileId"));
+          return vacancy ? c.json(vacancy) : c.json(NOT_FOUND, 404);
+        } catch (err) {
+          if (err instanceof VacancyUrlConflictError) {
+            return c.json(urlConflictPayload(err.existingVacancyId), 409);
+          }
+          throw err;
+        }
       })
 
       .delete("/vacancies/:id", async (c) => {
@@ -174,11 +249,7 @@ export function vacancyRoutes({
         const result = await repo.unarchive(c.req.param("id"), c.get("profileId"));
         if (result.status === "not_found") return c.json(NOT_FOUND, 404);
         if (result.status === "conflict") {
-          const conflict: VacancyUnarchiveConflict = {
-            error: "Ya hay una vacante activa con la misma URL en este perfil",
-            existingVacancyId: result.existingVacancyId,
-          };
-          return c.json(conflict, 409);
+          return c.json(urlConflictPayload(result.existingVacancyId), 409);
         }
         return c.json(result.vacancy);
       })

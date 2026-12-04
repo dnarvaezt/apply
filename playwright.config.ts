@@ -36,7 +36,7 @@ export default defineConfig({
     {
       name: "ui",
       testIgnore:
-        /(applications(-view)?|reply-detection|metrics|import-data|multi-profile|companies-archive)\.spec\.ts/,
+        /(applications(-view)?|reply-detection|metrics|import-data|multi-profile|companies-archive|manual-vacancy-duplicates)\.spec\.ts/,
     },
     {
       name: "applications",
@@ -47,10 +47,10 @@ export default defineConfig({
     { name: "import", testMatch: /import-data\.spec\.ts/, dependencies: ["applications"] },
     // Flujo multi-perfil: crea un segundo perfil aislado después de la importación.
     { name: "multi-profile", testMatch: /multi-profile\.spec\.ts/, dependencies: ["import"] },
-    // Empresas y archivado de vacantes (#110): corre tras multi-profile sin interferir en datos previos.
+    // Empresas, archivado y alta manual/duplicados (#110, #111): corren tras multi-profile.
     {
       name: "companies-archive",
-      testMatch: /companies-archive\.spec\.ts/,
+      testMatch: /(companies-archive|manual-vacancy-duplicates)\.spec\.ts/,
       dependencies: ["multi-profile"],
     },
   ],

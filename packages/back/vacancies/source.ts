@@ -1,8 +1,10 @@
-/** Origen que se guarda en `vacancies.source`: imagen, URL o texto pegado. */
+/** Origen que se guarda en `vacancies.source`: manual, imagen, URL o texto pegado. */
 export function vacancySource(input: {
+  manual?: boolean;
   fromImage?: boolean;
   sourceUrl: string | null;
-}): "image" | "url" | "text" {
+}): "manual" | "image" | "url" | "text" {
+  if (input.manual) return "manual";
   if (input.fromImage) return "image";
   return input.sourceUrl ? "url" : "text";
 }
