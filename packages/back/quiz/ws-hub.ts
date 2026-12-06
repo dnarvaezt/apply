@@ -12,6 +12,8 @@ const WS_OP_PING = 0x9
 const WS_OP_PONG = 0xa
 
 export function computeAcceptKey(key: string): string {
+  // SHA-1 es requerido por RFC 6455 para el handshake WebSocket (Sec-WebSocket-Accept).
+  // No es un contexto sensible: no protege contraseñas ni datos, solo valida el protocolo.
   return createHash("sha1").update(`${key.trim()}${WS_MAGIC_GUID}`, "utf-8").digest("base64")
 }
 

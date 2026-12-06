@@ -54,10 +54,10 @@ function subtractMonths(now: Date, months: number): Date {
  * fecha absoluta contando hacia atrás desde `now`. Devuelve `null` si el texto no es relativo.
  */
 export function parseRelativeDate(text: string, now: Date): Date | null {
-  const clean = text
-    .trim()
-    .toLowerCase()
-    .replace(/[.!]+$/, "")
+  let clean = text.trim().toLowerCase()
+  while (clean.endsWith(".") || clean.endsWith("!")) {
+    clean = clean.slice(0, -1)
+  }
   if (NOW_WORDS.has(clean)) return new Date(now)
   if (YESTERDAY_WORDS.has(clean)) return new Date(now.getTime() - UNIT_MS.day)
 

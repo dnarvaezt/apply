@@ -98,7 +98,7 @@ export function htmlToText(html: string): string {
       .replace(/<br\s*\/?>/gi, "\n")
       .replace(/<li[^>]*>/gi, "\n- ")
       .replace(/<\/(p|div|h[1-6]|li|ul|ol|section|tr)>/gi, "\n")
-      .replace(/<[^>]+>/g, " "),
+      .replace(/<[^>]*>/g, " "),
   )
     .replace(/[ \t ]+/g, " ")
     .replace(/\n\s*\n\s*(\n\s*)+/g, "\n\n")

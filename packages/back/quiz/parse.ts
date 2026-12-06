@@ -3,7 +3,7 @@ import type { QuizReadMode } from "@apply/shared"
 
 export const MIN_DOM_TEXT_CHARS = 20
 
-const PAGE_LINE_RE = /^\s*(\d+):\s*(.*?)\s*\(([^()]+)\)(?:\s*(\[selected\]))?\s*$/
+const PAGE_LINE_RE = /^\s*(\d+):\s*([^()]*)\s*\(([^()]+)\)(?:\s*(\[selected\]))?\s*$/
 const FENCED_BLOCK_RE = /```(?:json)?\s*([\s\S]*?)```/gi
 const SNAPSHOT_UID_RE = /\buid=\S+/g
 const SNAPSHOT_CLOCK_RE = /uid=_\s+"\d{1,2}:\d{2}(?::\d{2})?"/g

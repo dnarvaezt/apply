@@ -19,7 +19,7 @@ export function chunkMarkdown(file: string, markdown: string): Chunk[] {
   let current: { heading: string; body: string[] } = { heading: "", body: [] }
 
   for (const line of lines) {
-    const match = /^(#{1,6})\s+(.*)$/.exec(line)
+    const match = /^(#{1,6})\s+([^\n]*)$/.exec(line)
     if (match) {
       sections.push(current)
       const level = match[1].length

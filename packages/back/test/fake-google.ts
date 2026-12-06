@@ -70,7 +70,16 @@ async function body(req: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString("utf8")
 }
 
-const addressOf = (from: string) => (from.match(/<([^>]+)>/)?.[1] ?? from).trim().toLowerCase()
+const addressOf = (from: string) => {
+  const start = from.indexOf("<")
+  const end = from.indexOf(">")
+  return start !== -1 && end !== -1 && end > start
+    ? from
+        .slice(start + 1, end)
+        .trim()
+        .toLowerCase()
+    : from.trim().toLowerCase()
+}
 
 /** Un mensaje en formato `metadata` con el encabezado From, como lo devuelve Gmail. */
 const metadata = (m: {

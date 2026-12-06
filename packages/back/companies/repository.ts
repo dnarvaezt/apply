@@ -96,8 +96,9 @@ export function createCompaniesRepository(db: Db) {
     /** Lista empresas del perfil con filtros `archived`/`q` y conteos de vacantes y contactos. */
     async list(
       profileId: number,
-      query: CompanyListQuery = { archived: "active", q: null },
+      query: CompanyListQuery | null = null,
     ): Promise<CompanyWithCounts[]> {
+      const effectiveQuery = query ?? { archived: "active", q: null }
       const vacancyCounts = db
         .select({
           companyId: vacancies.companyId,
@@ -119,11 +120,12 @@ export function createCompaniesRepository(db: Db) {
         .as("contact_counts")
 
       const conditions = [eq(companies.profileId, profileId)]
-      if (query.archived === "active") conditions.push(isNull(companies.archivedAt))
-      else if (query.archived === "archived") conditions.push(isNotNull(companies.archivedAt))
+      if (effectiveQuery.archived === "active") conditions.push(isNull(companies.archivedAt))
+      else if (effectiveQuery.archived === "archived")
+        conditions.push(isNotNull(companies.archivedAt))
 
-      if (query.q !== null) {
-        const pattern = `%${escapeLike(query.q)}%`
+      if (effectiveQuery.q !== null) {
+        const pattern = `%${escapeLike(effectiveQuery.q)}%`
         const searchCondition = or(
           ilike(companies.name, pattern),
           ilike(companies.sector, pattern),

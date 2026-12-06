@@ -19,7 +19,14 @@ const BOUNCE = /^(mailer-daemon|postmaster)@/
 
 /** Dirección del encabezado From, en minúsculas: `Laura <L@x.com>` → `l@x.com`. */
 export function senderAddress(from: string): string {
-  return (from.match(/<([^>]+)>/)?.[1] ?? from).trim().toLowerCase()
+  const start = from.indexOf("<")
+  const end = from.indexOf(">")
+  return start !== -1 && end !== -1 && end > start
+    ? from
+        .slice(start + 1, end)
+        .trim()
+        .toLowerCase()
+    : from.trim().toLowerCase()
 }
 
 /** Consulta de `messages.list` para correos del contacto desde el envío (D8, REQ-002). */

@@ -52,7 +52,7 @@ async function listLegacyProfileFiles(legacyDir: string): Promise<string[]> {
           (entry.name.endsWith(".md") || entry.name === LEGACY_PROFILE_ORDER_FILE),
       )
       .map((entry) => entry.name)
-      .sort()
+      .sort((a, b) => a.localeCompare(b))
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return []
     throw error
@@ -95,7 +95,7 @@ export async function ensureProfileDir(
 export async function listFiles(dir: string, ext: string): Promise<string[]> {
   try {
     const entries = await readdir(dir)
-    return entries.filter((f) => f.endsWith(ext)).sort()
+    return entries.filter((f) => f.endsWith(ext)).sort((a, b) => a.localeCompare(b))
   } catch {
     return []
   }
@@ -129,6 +129,7 @@ export function slugify(text: string): string {
 
 /** Nombre del PDF de un CV: `CV-<persona>-<título>.pdf`, igual al descargar y al enviarlo (#21). */
 export function cvPdfFilename(markdown: string, title: string): string {
-  const name = markdown.match(/^#\s+(.+)$/m)?.[1] ?? "CV"
+  const titleLine = markdown.split("\n").find((l) => l.startsWith("# "))
+  const name = titleLine ? titleLine.slice(2).trim() : "CV"
   return `CV-${slugify(name)}-${slugify(title)}.pdf`
 }

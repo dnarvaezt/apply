@@ -34,7 +34,9 @@ async function scoreFile(file: string): Promise<LabeledScore[]> {
 }
 
 try {
-  const files = (await readdir(dir)).filter((f) => f.endsWith(".json")).sort()
+  const files = (await readdir(dir))
+    .filter((f) => f.endsWith(".json"))
+    .sort((a, b) => a.localeCompare(b))
   const samples: LabeledScore[] = []
   for (const file of files) {
     try {
