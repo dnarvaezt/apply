@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, useState } from "react";
+import { type ReactElement, type ReactNode, useState } from "react"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,7 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+} from "@/components/ui/alert-dialog"
 
 /**
  * Confirmación de una acción que no se deshace, con el AlertDialog de shadcn en lugar de
@@ -24,19 +24,19 @@ export function ConfirmDialog({
   confirmLabel,
   onConfirm,
 }: {
-  trigger?: ReactElement;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  title: string;
+  trigger?: ReactElement
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  title: string
   /** Qué se pierde al confirmar. */
-  description: ReactNode;
+  description: ReactNode
   /** Repite el verbo de la acción, p. ej. "Eliminar CV". */
-  confirmLabel: string;
-  onConfirm: () => void;
+  confirmLabel: string
+  onConfirm: () => void
 }) {
-  const [ownOpen, setOwnOpen] = useState(false);
-  const isOpen = open ?? ownOpen;
-  const setOpen = onOpenChange ?? setOwnOpen;
+  const [ownOpen, setOwnOpen] = useState(false)
+  const isOpen = open ?? ownOpen
+  const setOpen = onOpenChange ?? setOwnOpen
 
   return (
     <AlertDialog open={isOpen} onOpenChange={(next) => setOpen(next)}>
@@ -51,8 +51,8 @@ export function ConfirmDialog({
           <AlertDialogAction
             variant="destructive"
             onClick={() => {
-              setOpen(false);
-              onConfirm();
+              setOpen(false)
+              onConfirm()
             }}
           >
             {confirmLabel}
@@ -60,5 +60,5 @@ export function ConfirmDialog({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  );
+  )
 }

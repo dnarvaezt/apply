@@ -1,18 +1,18 @@
-import type { GmailConnectionState, GmailStatus } from "@apply/shared";
-import { CircleAlert, Mail } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/reui/alert";
-import { Badge, type BadgeProps } from "@/components/reui/badge";
-import { Button } from "@/components/ui/button";
+import type { GmailConnectionState, GmailStatus } from "@apply/shared"
+import { CircleAlert, Mail } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/reui/alert"
+import { Badge, type BadgeProps } from "@/components/reui/badge"
+import { Button } from "@/components/ui/button"
 
-type BadgeVariant = NonNullable<BadgeProps["variant"]>;
+type BadgeVariant = NonNullable<BadgeProps["variant"]>
 
 interface StateCopy {
-  badge: string;
-  variant: BadgeVariant;
-  title: string;
-  description: (email: string | null) => string;
+  badge: string
+  variant: BadgeVariant
+  title: string
+  description: (email: string | null) => string
   /** Texto del botón de conexión; sin botón cuando no aplica. */
-  action: string | null;
+  action: string | null
 }
 
 const COPY: Record<GmailConnectionState, StateCopy> = {
@@ -46,15 +46,15 @@ const COPY: Record<GmailConnectionState, StateCopy> = {
       `Google rechazó la autorización guardada${email ? ` de ${email}` : ""}. Tus postulaciones siguen intactas.`,
     action: "Volver a conectar",
   },
-};
+}
 
 export interface GmailConnectionViewProps {
-  status: GmailStatus;
+  status: GmailStatus
   /** URL de consentimiento abierta mientras se espera el callback. */
-  waitingUrl: string | null;
+  waitingUrl: string | null
   /** El consentimiento venció sin respuesta. */
-  timedOut: boolean;
-  onConnect: () => void;
+  timedOut: boolean
+  onConnect: () => void
 }
 
 /** Estado de la conexión con Gmail y la acción que corresponde (REQ-005, REQ-006, REQ-007). */
@@ -64,7 +64,7 @@ export function GmailConnectionView({
   timedOut,
   onConnect,
 }: GmailConnectionViewProps) {
-  const copy = COPY[status.state];
+  const copy = COPY[status.state]
   return (
     <section
       className="flex max-w-2xl flex-col gap-4 rounded-xl border p-4 sm:p-6"
@@ -113,5 +113,5 @@ export function GmailConnectionView({
         </Button>
       )}
     </section>
-  );
+  )
 }

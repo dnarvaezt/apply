@@ -5,10 +5,10 @@ import {
   type MoveStatusRequest,
   VACANCY_STATUSES,
   type VacancyStatus,
-} from "@apply/shared";
-import { ArrowRightLeft, Loader2 } from "lucide-react";
-import { type FormEvent, useState } from "react";
-import { Button } from "@/components/ui/button";
+} from "@apply/shared"
+import { ArrowRightLeft, Loader2 } from "lucide-react"
+import { type FormEvent, useState } from "react"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -17,41 +17,41 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { NativeSelectOption } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
-import { ChannelField, OccurredAtField } from "@/features/applications/event-fields";
-import { localInputToIso } from "@/features/applications/pipeline";
-import { SelectField } from "@/features/applications/select-field";
-import { DISCARD_HINT, DISCARD_LABEL, STATUS_LABEL } from "./process-labels";
+} from "@/components/ui/dialog"
+import { Label } from "@/components/ui/label"
+import { NativeSelectOption } from "@/components/ui/native-select"
+import { Textarea } from "@/components/ui/textarea"
+import { ChannelField, OccurredAtField } from "@/features/applications/event-fields"
+import { localInputToIso } from "@/features/applications/pipeline"
+import { SelectField } from "@/features/applications/select-field"
+import { DISCARD_HINT, DISCARD_LABEL, STATUS_LABEL } from "./process-labels"
 
 interface Draft {
-  to: VacancyStatus | "";
-  reason: DiscardReason | "";
-  note: string;
-  channel: string;
-  occurredAt: string;
+  to: VacancyStatus | ""
+  reason: DiscardReason | ""
+  note: string
+  channel: string
+  occurredAt: string
 }
 
-const EMPTY: Draft = { to: "", reason: "", note: "", channel: "", occurredAt: "" };
+const EMPTY: Draft = { to: "", reason: "", note: "", channel: "", occurredAt: "" }
 
 /** Lo que el formulario envía: el motivo solo si se descarta; lo vacío no se envía. */
 function toMoveRequest(draft: Draft): MoveStatusRequest | null {
-  if (draft.to === "") return null;
-  if (draft.to === "discarded" && draft.reason === "") return null;
-  const note = draft.note.trim();
+  if (draft.to === "") return null
+  if (draft.to === "discarded" && draft.reason === "") return null
+  const note = draft.note.trim()
   return {
     to: draft.to,
     ...(draft.to === "discarded" && { discardReason: draft.reason as DiscardReason }),
     ...(note && { note }),
     ...(draft.channel && { channel: draft.channel }),
     ...(draft.occurredAt && { occurredAt: localInputToIso(draft.occurredAt) }),
-  };
+  }
 }
 
 /** Estado del diálogo: cerrado (`null`) o abierto con el estado elegido (`""` si ninguno). */
-export type MoveTarget = VacancyStatus | "" | null;
+export type MoveTarget = VacancyStatus | "" | null
 
 /**
  * "Mover a…": elige el nuevo estado (cualquiera, como en Jira) con nota, canal y fecha. Lo
@@ -64,12 +64,12 @@ export function MoveStatusDialog({
   onTargetChange,
   onMove,
 }: {
-  current: VacancyStatus;
-  channels: Channel[];
-  target: MoveTarget;
-  onTargetChange: (target: MoveTarget) => void;
+  current: VacancyStatus
+  channels: Channel[]
+  target: MoveTarget
+  onTargetChange: (target: MoveTarget) => void
   /** Resuelve `true` si se guardó; entonces el diálogo se cierra. */
-  onMove: (req: MoveStatusRequest) => Promise<boolean>;
+  onMove: (req: MoveStatusRequest) => Promise<boolean>
 }) {
   return (
     <Dialog open={target !== null} onOpenChange={(next) => onTargetChange(next ? "" : null)}>
@@ -87,14 +87,14 @@ export function MoveStatusDialog({
             channels={channels}
             initialTo={target}
             onMove={async (req) => {
-              const saved = await onMove(req);
-              if (saved) onTargetChange(null);
+              const saved = await onMove(req)
+              if (saved) onTargetChange(null)
             }}
           />
         )}
       </DialogContent>
     </Dialog>
-  );
+  )
 }
 
 /** El formulario arranca con el estado elegido y se vacía cada vez que el diálogo se abre. */
@@ -104,23 +104,23 @@ function MoveStatusForm({
   initialTo,
   onMove,
 }: {
-  current: VacancyStatus;
-  channels: Channel[];
-  initialTo: VacancyStatus | "";
-  onMove: (req: MoveStatusRequest) => Promise<void>;
+  current: VacancyStatus
+  channels: Channel[]
+  initialTo: VacancyStatus | ""
+  onMove: (req: MoveStatusRequest) => Promise<void>
 }) {
-  const [draft, setDraft] = useState<Draft>({ ...EMPTY, to: initialTo });
-  const [saving, setSaving] = useState(false);
-  const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
-  const request = toMoveRequest(draft);
-  const discarding = draft.to === "discarded";
+  const [draft, setDraft] = useState<Draft>({ ...EMPTY, to: initialTo })
+  const [saving, setSaving] = useState(false)
+  const set = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }))
+  const request = toMoveRequest(draft)
+  const discarding = draft.to === "discarded"
 
   async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!request || saving) return;
-    setSaving(true);
-    await onMove(request);
-    setSaving(false);
+    e.preventDefault()
+    if (!request || saving) return
+    setSaving(true)
+    await onMove(request)
+    setSaving(false)
   }
 
   return (
@@ -192,5 +192,5 @@ function MoveStatusForm({
         </Button>
       </DialogFooter>
     </form>
-  );
+  )
 }

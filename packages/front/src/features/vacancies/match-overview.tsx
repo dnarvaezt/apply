@@ -1,11 +1,11 @@
-import type { MatchLevel, MatchReport, Vacancy } from "@apply/shared";
-import { LEVEL_VARIANT } from "@/components/level-style";
-import { Badge } from "@/components/reui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { MatchList } from "./match-list";
+import type { MatchLevel, MatchReport, Vacancy } from "@apply/shared"
+import { LEVEL_VARIANT } from "@/components/level-style"
+import { Badge } from "@/components/reui/badge"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Progress } from "@/components/ui/progress"
+import { MatchList } from "./match-list"
 
-const LEVELS: MatchLevel[] = ["fuerte", "parcial", "débil"];
+const LEVELS: MatchLevel[] = ["fuerte", "parcial", "débil"]
 
 /** Match del perfil con la vacante: cobertura de obligatorios, conteo por nivel y evidencia. */
 export function MatchOverview({
@@ -13,13 +13,13 @@ export function MatchOverview({
   match,
   matching,
 }: {
-  vacancy: Pick<Vacancy, "mustHave" | "niceToHave">;
-  match: MatchReport | null;
-  matching: boolean;
+  vacancy: Pick<Vacancy, "mustHave" | "niceToHave">
+  match: MatchReport | null
+  matching: boolean
 }) {
-  const coverage = match ? `${Math.round(match.coverage * 100)}%` : "—";
+  const coverage = match ? `${Math.round(match.coverage * 100)}%` : "—"
   const count = (level: MatchLevel) =>
-    match?.requirements.filter((r) => r.level === level).length ?? 0;
+    match?.requirements.filter((r) => r.level === level).length ?? 0
   return (
     <div className="flex flex-col gap-4" data-id="match-overview">
       <Card data-id="match-overview__summary">
@@ -65,5 +65,5 @@ export function MatchOverview({
         <MatchList title="Deseables" items={vacancy.niceToHave} matches={match?.requirements} />
       </div>
     </div>
-  );
+  )
 }

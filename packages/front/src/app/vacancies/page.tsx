@@ -1,5 +1,5 @@
-import { VacancyListRoute } from "@/features/vacancies/vacancy-routes";
+import { VacancyListRoute } from "@/features/vacancies/vacancy-routes"
 
 export default function Page() {
-  return <VacancyListRoute />;
+  return <VacancyListRoute />
 }

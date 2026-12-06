@@ -1,39 +1,39 @@
-"use client";
+"use client"
 
-import type { CompanyWithCounts, VacancyArchivedFilter } from "@apply/shared";
-import { Briefcase, Building2, MapPin, Plus, Search, Users } from "lucide-react";
-import Link from "next/link";
-import { useCallback, useState } from "react";
-import { EmptyState } from "@/components/empty-state";
-import { LoadFailure, LoadingBlock } from "@/components/load-state";
-import { Badge } from "@/components/reui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { NativeSelectOption } from "@/components/ui/native-select";
-import { SelectField } from "@/features/applications/select-field";
-import { api } from "@/lib/api";
-import { useLoad } from "@/lib/use-load";
-import { CreateCompanyDialog } from "./create-company-dialog";
+import type { CompanyWithCounts, VacancyArchivedFilter } from "@apply/shared"
+import { Briefcase, Building2, MapPin, Plus, Search, Users } from "lucide-react"
+import Link from "next/link"
+import { useCallback, useState } from "react"
+import { EmptyState } from "@/components/empty-state"
+import { LoadFailure, LoadingBlock } from "@/components/load-state"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { NativeSelectOption } from "@/components/ui/native-select"
+import { SelectField } from "@/features/applications/select-field"
+import { api } from "@/lib/api"
+import { useLoad } from "@/lib/use-load"
+import { CreateCompanyDialog } from "./create-company-dialog"
 
 const ARCHIVED_EMPTY_TITLE: Record<VacancyArchivedFilter, string> = {
   active: "Aún no hay empresas activas",
   archived: "No hay empresas archivadas",
   all: "Aún no hay empresas",
-};
+}
 
 /** Listado de empresas del perfil activo con búsqueda, filtro de archivado y creación (#110 REQ-006). */
 export function CompanyListPage({ onOpenCompany }: { onOpenCompany: (id: string) => void }) {
-  const [query, setQuery] = useState("");
-  const [archived, setArchived] = useState<VacancyArchivedFilter>("active");
-  const [createOpen, setCreateOpen] = useState(false);
+  const [query, setQuery] = useState("")
+  const [archived, setArchived] = useState<VacancyArchivedFilter>("active")
+  const [createOpen, setCreateOpen] = useState(false)
 
   const fetcher = useCallback(
     () => api.companies.list({ archived, q: query.trim() || undefined }),
     [archived, query],
-  );
-  const { load, reload } = useLoad(fetcher);
+  )
+  const { load, reload } = useLoad(fetcher)
 
-  const hasFilters = query.trim() !== "";
+  const hasFilters = query.trim() !== ""
 
   return (
     <div className="flex flex-col gap-6" data-id="company-list">
@@ -113,17 +113,17 @@ export function CompanyListPage({ onOpenCompany }: { onOpenCompany: (id: string)
         open={createOpen}
         onOpenChange={setCreateOpen}
         onCreated={(created) => {
-          void reload();
-          onOpenCompany(created.id);
+          void reload()
+          onOpenCompany(created.id)
         }}
         onOpenExisting={onOpenCompany}
         onRestored={(restored) => {
-          void reload();
-          onOpenCompany(restored.id);
+          void reload()
+          onOpenCompany(restored.id)
         }}
       />
     </div>
-  );
+  )
 }
 
 function CompanyCard({ company }: { company: CompanyWithCounts }) {
@@ -159,5 +159,5 @@ function CompanyCard({ company }: { company: CompanyWithCounts }) {
         </div>
       </Link>
     </li>
-  );
+  )
 }

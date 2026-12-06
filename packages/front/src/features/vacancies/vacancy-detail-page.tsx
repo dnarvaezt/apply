@@ -1,4 +1,4 @@
-import type { CvMeta, MatchReport } from "@apply/shared";
+import type { CvMeta, MatchReport } from "@apply/shared"
 import {
   AlertCircle,
   Archive,
@@ -13,28 +13,28 @@ import {
   RotateCcw,
   Trash2,
   Users,
-} from "lucide-react";
-import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { LoadFailure, LoadingBlock } from "@/components/load-state";
-import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
-import { Badge } from "@/components/reui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CvSection } from "@/features/cvs/cv-section";
-import { ContactsTab } from "@/features/process/contacts-tab";
-import { HistoryPanel } from "@/features/process/history-panel";
-import { VacancyStatusBadge } from "@/features/process/vacancy-status-badge";
-import { ApiError, api } from "@/lib/api";
-import { useLoad } from "@/lib/use-load";
-import { MatchOverview } from "./match-overview";
-import { VacancyMeta } from "./vacancy-meta";
-import { VacancyOverview } from "./vacancy-overview";
+} from "lucide-react"
+import Link from "next/link"
+import { useCallback, useEffect, useState } from "react"
+import { toast } from "sonner"
+import { ConfirmDialog } from "@/components/confirm-dialog"
+import { LoadFailure, LoadingBlock } from "@/components/load-state"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
+import { Badge } from "@/components/reui/badge"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { CvSection } from "@/features/cvs/cv-section"
+import { ContactsTab } from "@/features/process/contacts-tab"
+import { HistoryPanel } from "@/features/process/history-panel"
+import { VacancyStatusBadge } from "@/features/process/vacancy-status-badge"
+import { ApiError, api } from "@/lib/api"
+import { useLoad } from "@/lib/use-load"
+import { MatchOverview } from "./match-overview"
+import { VacancyMeta } from "./vacancy-meta"
+import { VacancyOverview } from "./vacancy-overview"
 
-export const DETAIL_TABS = ["vacancy", "cv", "match", "history", "contacts"] as const;
-export type DetailTab = (typeof DETAIL_TABS)[number];
+export const DETAIL_TABS = ["vacancy", "cv", "match", "history", "contacts"] as const
+export type DetailTab = (typeof DETAIL_TABS)[number]
 
 const TAB_LABEL: Record<DetailTab, string> = {
   vacancy: "Vacante",
@@ -42,7 +42,7 @@ const TAB_LABEL: Record<DetailTab, string> = {
   match: "Match",
   history: "Historial",
   contacts: "Contactos",
-};
+}
 
 const TAB_ICON: Record<DetailTab, LucideIcon> = {
   vacancy: Briefcase,
@@ -50,20 +50,20 @@ const TAB_ICON: Record<DetailTab, LucideIcon> = {
   match: BarChart3,
   history: History,
   contacts: Users,
-};
+}
 
 /** Tab de la URL (`?tab=`); uno desconocido o ausente abre la vacante. */
 export function parseDetailTab(value: string | null): DetailTab {
   // `application` y `process` fueron tabs anteriores del proceso: los enlaces guardados abren el historial.
-  if (value === "application" || value === "process") return "history";
-  return DETAIL_TABS.find((t) => t === value) ?? "vacancy";
+  if (value === "application" || value === "process") return "history"
+  return DETAIL_TABS.find((t) => t === value) ?? "vacancy"
 }
 
-const newestFirst = (a: CvMeta, b: CvMeta) => b.createdAt.localeCompare(a.createdAt);
+const newestFirst = (a: CvMeta, b: CvMeta) => b.createdAt.localeCompare(a.createdAt)
 
 async function fetchDetail(id: string) {
-  const [vacancy, cvs] = await Promise.all([api.vacancies.get(id), api.cvs.list()]);
-  return { vacancy, cvs: cvs.filter((c) => c.vacancyId === id).sort(newestFirst) };
+  const [vacancy, cvs] = await Promise.all([api.vacancies.get(id), api.cvs.list()])
+  return { vacancy, cvs: cvs.filter((c) => c.vacancyId === id).sort(newestFirst) }
 }
 
 /** Detalle de la vacante en tabs: la vacante, su CV, el match y su proceso. */
@@ -73,31 +73,31 @@ export function VacancyDetailPage({
   onSelectTab,
   onDeleted,
 }: {
-  id: string;
-  tab: DetailTab;
-  onSelectTab: (tab: DetailTab) => void;
-  onDeleted: () => void;
+  id: string
+  tab: DetailTab
+  onSelectTab: (tab: DetailTab) => void
+  onDeleted: () => void
 }) {
-  const fetcher = useCallback(() => fetchDetail(id), [id]);
-  const { load, reload, update } = useLoad(fetcher);
-  const [match, setMatch] = useState<MatchReport | null>(null);
-  const [matching, setMatching] = useState(true);
-  const [archiving, setArchiving] = useState(false);
+  const fetcher = useCallback(() => fetchDetail(id), [id])
+  const { load, reload, update } = useLoad(fetcher)
+  const [match, setMatch] = useState<MatchReport | null>(null)
+  const [matching, setMatching] = useState(true)
+  const [archiving, setArchiving] = useState(false)
   const [unarchiveConflict, setUnarchiveConflict] = useState<{
-    message: string;
-    existingVacancyId: string;
-  } | null>(null);
+    message: string
+    existingVacancyId: string
+  } | null>(null)
 
   useEffect(() => {
-    setMatch(null);
-    setMatching(true);
-    setUnarchiveConflict(null);
+    setMatch(null)
+    setMatching(true)
+    setUnarchiveConflict(null)
     api.vacancies
       .match(id)
       .then(setMatch)
       .catch((e: Error) => toast.error(`Análisis de match: ${e.message}`))
-      .finally(() => setMatching(false));
-  }, [id]);
+      .finally(() => setMatching(false))
+  }, [id])
 
   if (load.state === "loading") {
     return (
@@ -105,7 +105,7 @@ export function VacancyDetailPage({
         <LoadingBlock label="Cargando la vacante…" className="h-24" />
         <LoadingBlock className="h-96" />
       </div>
-    );
+    )
   }
   if (load.state === "error") {
     return (
@@ -117,64 +117,64 @@ export function VacancyDetailPage({
           onRetry={() => void reload()}
         />
       </div>
-    );
+    )
   }
 
-  const { vacancy, cvs } = load.data;
+  const { vacancy, cvs } = load.data
   // Una vacante tiene un único CV (#76).
-  const cv = cvs[0] ?? null;
+  const cv = cvs[0] ?? null
 
   async function remove() {
     try {
-      await api.vacancies.remove(vacancy.id);
-      toast.success("Vacante eliminada");
-      onDeleted();
+      await api.vacancies.remove(vacancy.id)
+      toast.success("Vacante eliminada")
+      onDeleted()
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error((e as Error).message)
     }
   }
 
   async function archive() {
-    if (archiving) return;
-    setArchiving(true);
-    setUnarchiveConflict(null);
+    if (archiving) return
+    setArchiving(true)
+    setUnarchiveConflict(null)
     try {
-      const updated = await api.vacancies.archive(vacancy.id);
-      update((d) => ({ ...d, vacancy: updated }));
-      toast.success("Vacante archivada");
+      const updated = await api.vacancies.archive(vacancy.id)
+      update((d) => ({ ...d, vacancy: updated }))
+      toast.success("Vacante archivada")
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error((e as Error).message)
     } finally {
-      setArchiving(false);
+      setArchiving(false)
     }
   }
 
   async function unarchive() {
-    if (archiving) return;
-    setArchiving(true);
-    setUnarchiveConflict(null);
+    if (archiving) return
+    setArchiving(true)
+    setUnarchiveConflict(null)
     try {
-      const updated = await api.vacancies.unarchive(vacancy.id);
-      update((d) => ({ ...d, vacancy: updated }));
-      toast.success("Vacante restaurada");
+      const updated = await api.vacancies.unarchive(vacancy.id)
+      update((d) => ({ ...d, vacancy: updated }))
+      toast.success("Vacante restaurada")
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && e.existingVacancyId) {
         setUnarchiveConflict({
           message: e.message,
           existingVacancyId: e.existingVacancyId,
-        });
+        })
       } else {
-        toast.error((e as Error).message);
+        toast.error((e as Error).message)
       }
     } finally {
-      setArchiving(false);
+      setArchiving(false)
     }
   }
 
-  const isArchived = vacancy.archivedAt !== null;
+  const isArchived = vacancy.archivedAt !== null
 
   const setCvs = (change: (cvs: CvMeta[]) => CvMeta[]) =>
-    update((d) => ({ ...d, cvs: change(d.cvs) }));
+    update((d) => ({ ...d, cvs: change(d.cvs) }))
 
   return (
     <div className="flex flex-col gap-6" data-id="vacancy-detail">
@@ -255,7 +255,7 @@ export function VacancyDetailPage({
           data-id="vacancy-detail__tabs"
         >
           {DETAIL_TABS.map((t) => {
-            const Icon = TAB_ICON[t];
+            const Icon = TAB_ICON[t]
             return (
               <TabsTrigger
                 key={t}
@@ -265,7 +265,7 @@ export function VacancyDetailPage({
                 <Icon aria-hidden="true" />
                 {TAB_LABEL[t]}
               </TabsTrigger>
-            );
+            )
           })}
         </TabsList>
         <TabsContent value="vacancy">
@@ -295,7 +295,7 @@ export function VacancyDetailPage({
         </TabsContent>
       </Tabs>
     </div>
-  );
+  )
 }
 
 function BackLink() {
@@ -306,5 +306,5 @@ function BackLink() {
     >
       <ArrowLeft /> Vacantes
     </Link>
-  );
+  )
 }

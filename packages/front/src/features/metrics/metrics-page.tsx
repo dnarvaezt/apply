@@ -1,35 +1,35 @@
-import type { Channel, TrackingMetrics } from "@apply/shared";
-import { useCallback, useEffect, useState } from "react";
-import { LoadFailure } from "@/components/load-state";
-import { Skeleton } from "@/components/ui/skeleton";
-import { api } from "@/lib/api";
-import { MetricsView } from "./metrics-view";
+import type { Channel, TrackingMetrics } from "@apply/shared"
+import { useCallback, useEffect, useState } from "react"
+import { LoadFailure } from "@/components/load-state"
+import { Skeleton } from "@/components/ui/skeleton"
+import { api } from "@/lib/api"
+import { MetricsView } from "./metrics-view"
 
 type Load =
   | { state: "loading" }
   | { state: "error"; message: string }
-  | { state: "ready"; metrics: TrackingMetrics; channels: Channel[] };
+  | { state: "ready"; metrics: TrackingMetrics; channels: Channel[] }
 
 /** Pestaña de métricas: se calcula al abrirla, así refleja los últimos eventos. */
 export function MetricsPage() {
-  const [load, setLoad] = useState<Load>({ state: "loading" });
+  const [load, setLoad] = useState<Load>({ state: "loading" })
 
   const reload = useCallback(async () => {
-    setLoad({ state: "loading" });
+    setLoad({ state: "loading" })
     try {
       const [metrics, channels] = await Promise.all([
         api.metrics.tracking(),
         api.applications.channels(),
-      ]);
-      setLoad({ state: "ready", metrics, channels });
+      ])
+      setLoad({ state: "ready", metrics, channels })
     } catch (e) {
-      setLoad({ state: "error", message: (e as Error).message });
+      setLoad({ state: "error", message: (e as Error).message })
     }
-  }, []);
+  }, [])
 
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    void reload()
+  }, [reload])
 
   if (load.state === "loading") {
     return (
@@ -41,7 +41,7 @@ export function MetricsPage() {
           Calculando métricas…
         </span>
       </div>
-    );
+    )
   }
 
   if (load.state === "error") {
@@ -51,8 +51,8 @@ export function MetricsPage() {
         message={load.message}
         onRetry={() => void reload()}
       />
-    );
+    )
   }
 
-  return <MetricsView metrics={load.metrics} channels={load.channels} />;
+  return <MetricsView metrics={load.metrics} channels={load.channels} />
 }

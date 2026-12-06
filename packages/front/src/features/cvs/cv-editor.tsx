@@ -1,4 +1,4 @@
-import type { CvDoc, CvMeta } from "@apply/shared";
+import type { CvDoc, CvMeta } from "@apply/shared"
 import {
   Copy,
   Eye,
@@ -9,19 +9,19 @@ import {
   Pencil,
   Save,
   Trash2,
-} from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { CvPreview } from "@/components/cv-preview";
-import { LoadFailure, LoadingBlock } from "@/components/load-state";
-import { Badge } from "@/components/reui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
-import { api, download } from "@/lib/api";
-import { useLoad } from "@/lib/use-load";
+} from "lucide-react"
+import { useCallback, useEffect, useRef, useState } from "react"
+import { toast } from "sonner"
+import { ConfirmDialog } from "@/components/confirm-dialog"
+import { CvPreview } from "@/components/cv-preview"
+import { LoadFailure, LoadingBlock } from "@/components/load-state"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
+import { api, download } from "@/lib/api"
+import { useLoad } from "@/lib/use-load"
 
 /** Abre un CV: lo edita en Markdown, lo previsualiza y lo exporta. */
 export function CvEditor({
@@ -29,13 +29,13 @@ export function CvEditor({
   onSaved,
   onDeleted,
 }: {
-  cvId: string;
-  onSaved?: (cv: CvMeta) => void;
-  onDeleted: () => void;
+  cvId: string
+  onSaved?: (cv: CvMeta) => void
+  onDeleted: () => void
 }) {
-  const fetcher = useCallback(() => api.cvs.get(cvId), [cvId]);
-  const { load, reload } = useLoad(fetcher);
-  if (load.state === "loading") return <LoadingBlock label="Abriendo el CV…" />;
+  const fetcher = useCallback(() => api.cvs.get(cvId), [cvId])
+  const { load, reload } = useLoad(fetcher)
+  if (load.state === "loading") return <LoadingBlock label="Abriendo el CV…" />
   if (load.state === "error") {
     return (
       <LoadFailure
@@ -43,9 +43,9 @@ export function CvEditor({
         message={load.message}
         onRetry={() => void reload()}
       />
-    );
+    )
   }
-  return <CvDocEditor key={load.data.id} doc={load.data} onSaved={onSaved} onDeleted={onDeleted} />;
+  return <CvDocEditor key={load.data.id} doc={load.data} onSaved={onSaved} onDeleted={onDeleted} />
 }
 
 function CvDocEditor({
@@ -53,66 +53,66 @@ function CvDocEditor({
   onSaved,
   onDeleted,
 }: {
-  doc: CvDoc;
-  onSaved?: (cv: CvMeta) => void;
-  onDeleted: () => void;
+  doc: CvDoc
+  onSaved?: (cv: CvMeta) => void
+  onDeleted: () => void
 }) {
-  const [cv, setCv] = useState(doc);
-  const [markdown, setMarkdown] = useState(doc.markdown);
-  const [title, setTitle] = useState(doc.title);
-  const [exporting, setExporting] = useState(false);
-  const [view, setView] = useState<"edit" | "preview">("preview");
-  const previewRef = useRef<HTMLDivElement>(null);
+  const [cv, setCv] = useState(doc)
+  const [markdown, setMarkdown] = useState(doc.markdown)
+  const [title, setTitle] = useState(doc.title)
+  const [exporting, setExporting] = useState(false)
+  const [view, setView] = useState<"edit" | "preview">("preview")
+  const previewRef = useRef<HTMLDivElement>(null)
 
-  const dirty = markdown !== cv.markdown || title !== cv.title;
+  const dirty = markdown !== cv.markdown || title !== cv.title
 
   async function save(): Promise<CvDoc | null> {
     try {
-      const updated = await api.cvs.save(cv.id, markdown, title);
-      setCv(updated);
-      onSaved?.(updated);
-      return updated;
+      const updated = await api.cvs.save(cv.id, markdown, title)
+      setCv(updated)
+      onSaved?.(updated)
+      return updated
     } catch (e) {
-      toast.error((e as Error).message);
-      return null;
+      toast.error((e as Error).message)
+      return null
     }
   }
 
   async function exportPdf() {
-    setExporting(true);
+    setExporting(true)
     try {
-      if (dirty) await save();
-      await download(api.cvs.pdfUrl(cv.id), `${cv.id}.pdf`);
+      if (dirty) await save()
+      await download(api.cvs.pdfUrl(cv.id), `${cv.id}.pdf`)
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error((e as Error).message)
     } finally {
-      setExporting(false);
+      setExporting(false)
     }
   }
 
   function showFullscreen() {
-    previewRef.current?.requestFullscreen().catch((e: Error) => toast.error(e.message));
+    previewRef.current?.requestFullscreen().catch((e: Error) => toast.error(e.message))
   }
 
   async function remove() {
     try {
-      await api.cvs.remove(cv.id);
-      onDeleted();
+      await api.cvs.remove(cv.id)
+      onDeleted()
     } catch (e) {
-      toast.error((e as Error).message);
+      toast.error((e as Error).message)
     }
   }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "s") {
-        e.preventDefault();
-        if (dirty) void save().then((d) => d && toast.success("Guardado"));
+        e.preventDefault()
+        if (dirty) void save().then((d) => d && toast.success("Guardado"))
       }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  })
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-id="cv-editor">
@@ -220,5 +220,5 @@ function CvDocEditor({
         </TabsContent>
       </Tabs>
     </div>
-  );
+  )
 }

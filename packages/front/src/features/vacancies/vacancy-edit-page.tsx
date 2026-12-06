@@ -1,43 +1,43 @@
-import { VACANCY_MODALITIES, type Vacancy, type VacancyModality } from "@apply/shared";
-import { AlertCircle, ArrowLeft, ExternalLink, Loader2, Save } from "lucide-react";
-import Link from "next/link";
-import { type FormEvent, useCallback, useState } from "react";
-import { toast } from "sonner";
-import { LoadFailure, LoadingBlock } from "@/components/load-state";
-import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { NativeSelectOption } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
-import { SelectField } from "@/features/applications/select-field";
-import { ApiError, api } from "@/lib/api";
-import { useLoad } from "@/lib/use-load";
-import { PosterFields } from "./poster-fields";
+import { VACANCY_MODALITIES, type Vacancy, type VacancyModality } from "@apply/shared"
+import { AlertCircle, ArrowLeft, ExternalLink, Loader2, Save } from "lucide-react"
+import Link from "next/link"
+import { type FormEvent, useCallback, useState } from "react"
+import { toast } from "sonner"
+import { LoadFailure, LoadingBlock } from "@/components/load-state"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { NativeSelectOption } from "@/components/ui/native-select"
+import { Textarea } from "@/components/ui/textarea"
+import { SelectField } from "@/features/applications/select-field"
+import { ApiError, api } from "@/lib/api"
+import { useLoad } from "@/lib/use-load"
+import { PosterFields } from "./poster-fields"
 import {
   MODALITY_LABEL,
   toVacancyChanges,
   type VacancyFormValues,
   vacancyFormFrom,
-} from "./vacancy-form";
+} from "./vacancy-form"
 
 const TEXT_FIELDS: {
-  key: "title" | "company" | "location" | "seniority" | "salary";
-  label: string;
+  key: "title" | "company" | "location" | "seniority" | "salary"
+  label: string
 }[] = [
   { key: "title", label: "Título" },
   { key: "company", label: "Empresa" },
   { key: "location", label: "Ubicación" },
   { key: "seniority", label: "Seniority" },
   { key: "salary", label: "Salario" },
-];
+]
 
 /** Corrige los campos de la vacante y los datos de su publicación. */
 export function VacancyEditPage({ id, onSaved }: { id: string; onSaved: (v: Vacancy) => void }) {
-  const fetcher = useCallback(() => api.vacancies.get(id), [id]);
-  const { load, reload } = useLoad(fetcher);
-  const back = `/vacancies/${encodeURIComponent(id)}`;
+  const fetcher = useCallback(() => api.vacancies.get(id), [id])
+  const { load, reload } = useLoad(fetcher)
+  const back = `/vacancies/${encodeURIComponent(id)}`
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4" data-id="vacancy-edit">
@@ -59,7 +59,7 @@ export function VacancyEditPage({ id, onSaved }: { id: string; onSaved: (v: Vaca
         <VacancyForm vacancy={load.data} cancelHref={back} onSaved={onSaved} />
       )}
     </div>
-  );
+  )
 }
 
 function VacancyForm({
@@ -67,32 +67,32 @@ function VacancyForm({
   cancelHref,
   onSaved,
 }: {
-  vacancy: Vacancy;
-  cancelHref: string;
-  onSaved: (v: Vacancy) => void;
+  vacancy: Vacancy
+  cancelHref: string
+  onSaved: (v: Vacancy) => void
 }) {
-  const [values, setValues] = useState<VacancyFormValues>(() => vacancyFormFrom(vacancy));
-  const [saving, setSaving] = useState(false);
+  const [values, setValues] = useState<VacancyFormValues>(() => vacancyFormFrom(vacancy))
+  const [saving, setSaving] = useState(false)
   const [conflict, setConflict] = useState<{ message: string; existingVacancyId: string } | null>(
     null,
-  );
-  const missing = !values.title.trim() || !values.company.trim();
+  )
+  const missing = !values.title.trim() || !values.company.trim()
 
   async function submit(e: FormEvent) {
-    e.preventDefault();
-    setSaving(true);
-    setConflict(null);
+    e.preventDefault()
+    setSaving(true)
+    setConflict(null)
     try {
-      const saved = await api.vacancies.update(vacancy.id, toVacancyChanges(values));
-      toast.success("Vacante guardada");
-      onSaved(saved);
+      const saved = await api.vacancies.update(vacancy.id, toVacancyChanges(values))
+      toast.success("Vacante guardada")
+      onSaved(saved)
     } catch (err) {
       if (err instanceof ApiError && err.status === 409 && err.existingVacancyId) {
-        setConflict({ message: err.message, existingVacancyId: err.existingVacancyId });
+        setConflict({ message: err.message, existingVacancyId: err.existingVacancyId })
       } else {
-        toast.error((err as Error).message);
+        toast.error((err as Error).message)
       }
-      setSaving(false);
+      setSaving(false)
     }
   }
 
@@ -131,8 +131,8 @@ function VacancyForm({
                   maxLength={200}
                   disabled={saving}
                   onChange={(e) => {
-                    setValues({ ...values, [key]: e.target.value });
-                    setConflict(null);
+                    setValues({ ...values, [key]: e.target.value })
+                    setConflict(null)
                   }}
                 />
               </div>
@@ -142,8 +142,8 @@ function VacancyForm({
               label="Modalidad"
               value={values.modality}
               onChange={(next) => {
-                setValues({ ...values, modality: next as VacancyModality | "" });
-                setConflict(null);
+                setValues({ ...values, modality: next as VacancyModality | "" })
+                setConflict(null)
               }}
             >
               <NativeSelectOption value="">Sin especificar</NativeSelectOption>
@@ -164,8 +164,8 @@ function VacancyForm({
               value={values.sourceUrl}
               disabled={saving}
               onChange={(e) => {
-                setValues({ ...values, sourceUrl: e.target.value });
-                setConflict(null);
+                setValues({ ...values, sourceUrl: e.target.value })
+                setConflict(null)
               }}
             />
           </div>
@@ -203,5 +203,5 @@ function VacancyForm({
         </CardContent>
       </Card>
     </form>
-  );
+  )
 }

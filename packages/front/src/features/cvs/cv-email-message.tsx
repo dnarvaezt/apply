@@ -1,30 +1,30 @@
-import type { EmailDraft } from "@apply/shared";
-import { CircleAlert, Copy, Loader2, Mail } from "lucide-react";
-import { useCallback, useState } from "react";
-import { toast } from "sonner";
-import { LoadFailure } from "@/components/load-state";
-import { Alert, AlertDescription } from "@/components/reui/alert";
-import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
-import { useLoad } from "@/lib/use-load";
+import type { EmailDraft } from "@apply/shared"
+import { CircleAlert, Copy, Loader2, Mail } from "lucide-react"
+import { useCallback, useState } from "react"
+import { toast } from "sonner"
+import { LoadFailure } from "@/components/load-state"
+import { Alert, AlertDescription } from "@/components/reui/alert"
+import { Button } from "@/components/ui/button"
+import { api } from "@/lib/api"
+import { useLoad } from "@/lib/use-load"
 
 /** Mensaje de correo para enviar el CV (#76): la IA redacta asunto y cuerpo, listos para copiar. */
 export function CvEmailMessage({ cvId }: { cvId: string }) {
-  const fetcher = useCallback(() => api.emailDrafts.forCv(cvId), [cvId]);
-  const { load, reload, update } = useLoad(fetcher);
-  const [generating, setGenerating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const fetcher = useCallback(() => api.emailDrafts.forCv(cvId), [cvId])
+  const { load, reload, update } = useLoad(fetcher)
+  const [generating, setGenerating] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   async function generate() {
-    setGenerating(true);
-    setError(null);
+    setGenerating(true)
+    setError(null)
     try {
-      const draft = await api.emailDrafts.generate(cvId);
-      update(() => draft);
+      const draft = await api.emailDrafts.generate(cvId)
+      update(() => draft)
     } catch (e) {
-      setError((e as Error).message);
+      setError((e as Error).message)
     } finally {
-      setGenerating(false);
+      setGenerating(false)
     }
   }
 
@@ -35,9 +35,9 @@ export function CvEmailMessage({ cvId }: { cvId: string }) {
         message={load.message}
         onRetry={() => void reload()}
       />
-    );
+    )
   }
-  const message = load.state === "ready" ? load.data : null;
+  const message = load.state === "ready" ? load.data : null
 
   return (
     <section
@@ -67,12 +67,12 @@ export function CvEmailMessage({ cvId }: { cvId: string }) {
       )}
       {message && <MessageText message={message} />}
     </section>
-  );
+  )
 }
 
 function MessageText({ message }: { message: EmailDraft }) {
   const copy = (text: string, what: string) =>
-    navigator.clipboard.writeText(text).then(() => toast.success(`${what} copiado`));
+    navigator.clipboard.writeText(text).then(() => toast.success(`${what} copiado`))
 
   return (
     <div className="flex flex-col gap-3" data-id="cv-email-message__text">
@@ -95,5 +95,5 @@ function MessageText({ message }: { message: EmailDraft }) {
         <Copy /> Copiar mensaje
       </Button>
     </div>
-  );
+  )
 }

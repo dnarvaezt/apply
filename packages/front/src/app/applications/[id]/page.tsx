@@ -1,5 +1,5 @@
-import { ApplicationRoute } from "@/features/applications/application-route";
+import { ApplicationRoute } from "@/features/applications/application-route"
 
 export default function Page() {
-  return <ApplicationRoute />;
+  return <ApplicationRoute />
 }

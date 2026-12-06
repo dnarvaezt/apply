@@ -5,21 +5,21 @@ import type {
   CreateCompanyRequest,
   UpdateCompanyRequest,
   VacancyArchivedFilter,
-} from "@apply/shared";
-import { json, request } from "./http.ts";
+} from "@apply/shared"
+import { json, request } from "./http.ts"
 
 export interface CompanyListQuery {
-  archived?: VacancyArchivedFilter;
-  q?: string;
+  archived?: VacancyArchivedFilter
+  q?: string
 }
 
 function buildListUrl(query?: CompanyListQuery): string {
-  const params = new URLSearchParams();
-  if (query?.archived) params.set("archived", query.archived);
-  const q = query?.q?.trim();
-  if (q) params.set("q", q);
-  const qs = params.toString();
-  return qs ? `/companies?${qs}` : "/companies";
+  const params = new URLSearchParams()
+  if (query?.archived) params.set("archived", query.archived)
+  const q = query?.q?.trim()
+  if (q) params.set("q", q)
+  const qs = params.toString()
+  return qs ? `/companies?${qs}` : "/companies"
 }
 
 export const companiesApi = {
@@ -36,4 +36,4 @@ export const companiesApi = {
     request<Company>(`/companies/${encodeURIComponent(id)}/archive`, { method: "POST" }),
   unarchive: (id: string) =>
     request<Company>(`/companies/${encodeURIComponent(id)}/unarchive`, { method: "POST" }),
-};
+}

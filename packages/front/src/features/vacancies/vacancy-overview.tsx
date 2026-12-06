@@ -1,4 +1,4 @@
-import type { Vacancy } from "@apply/shared";
+import type { Vacancy } from "@apply/shared"
 import {
   CalendarDays,
   CircleCheck,
@@ -7,10 +7,10 @@ import {
   ListChecks,
   type LucideIcon,
   UserRound,
-} from "lucide-react";
-import { Badge } from "@/components/reui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { describePostedAt } from "./poster-form";
+} from "lucide-react"
+import { Badge } from "@/components/reui/badge"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { describePostedAt } from "./poster-form"
 
 /** La vacante: resumen, quién la publicó, requisitos, responsabilidades y palabras clave. */
 export function VacancyOverview({ vacancy }: { vacancy: Vacancy }) {
@@ -52,7 +52,7 @@ export function VacancyOverview({ vacancy }: { vacancy: Vacancy }) {
         </Card>
       )}
     </div>
-  );
+  )
 }
 
 /** Cuándo se publicó y quién: nombre con enlace a su perfil y su cargo, en dos líneas como máximo. */
@@ -88,7 +88,7 @@ function PostedBy({ vacancy }: { vacancy: Vacancy }) {
         </span>
       )}
     </section>
-  );
+  )
 }
 
 function ItemList({
@@ -96,11 +96,11 @@ function ItemList({
   icon: Icon,
   items,
 }: {
-  title: string;
-  icon: LucideIcon;
-  items: string[];
+  title: string
+  icon: LucideIcon
+  items: string[]
 }) {
-  if (items.length === 0) return null;
+  if (items.length === 0) return null
   return (
     <Card data-id="vacancy-overview__list">
       <CardHeader>
@@ -120,5 +120,5 @@ function ItemList({
         </ul>
       </CardContent>
     </Card>
-  );
+  )
 }

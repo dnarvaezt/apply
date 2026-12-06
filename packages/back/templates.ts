@@ -79,4 +79,4 @@ Español (nativo), Inglés (B2/C1)
 Usa este archivo para todo lo que no encaje en otro lado: charlas, publicaciones,
 voluntariado, premios, contribuciones open source, anécdotas con métricas, etc.
 `,
-};
+}

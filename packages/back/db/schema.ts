@@ -1,5 +1,5 @@
-import { DISCARD_REASONS, VACANCY_MODALITIES, VACANCY_STATUSES } from "@apply/shared";
-import { sql } from "drizzle-orm";
+import { DISCARD_REASONS, VACANCY_MODALITIES, VACANCY_STATUSES } from "@apply/shared"
+import { sql } from "drizzle-orm"
 import {
   boolean,
   check,
@@ -15,17 +15,17 @@ import {
   timestamp,
   uniqueIndex,
   vector,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/pg-core"
 
 /** Dimensión de los embeddings (D2). Cambiarla exige migración nueva y reembebido. */
-export const EMBEDDING_DIMENSIONS = 384;
+export const EMBEDDING_DIMENSIONS = 384
 
 /** `bytea` de Postgres como `Buffer` (el PDF del envío). */
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType: () => "bytea",
-});
+})
 
-const createdAt = () => timestamp("created_at", { withTimezone: true }).defaultNow().notNull();
+const createdAt = () => timestamp("created_at", { withTimezone: true }).defaultNow().notNull()
 
 export const applicationStatus = pgEnum("application_status", [
   "applied",
@@ -38,7 +38,7 @@ export const applicationStatus = pgEnum("application_status", [
   "rejected",
   "withdrawn",
   "closed",
-]);
+])
 
 /** Tipo de evento: los estados, `reopened` y los informativos (`note`, `follow_up`). */
 export const applicationEventType = pgEnum("application_event_type", [
@@ -46,19 +46,19 @@ export const applicationEventType = pgEnum("application_event_type", [
   "reopened",
   "note",
   "follow_up",
-]);
+])
 
-export const eventSource = pgEnum("event_source", ["auto", "manual"]);
-export const vacancyStatus = pgEnum("vacancy_status", [...VACANCY_STATUSES]);
-export const vacancyModality = pgEnum("vacancy_modality", [...VACANCY_MODALITIES]);
-export const discardReason = pgEnum("discard_reason", [...DISCARD_REASONS]);
-export const postedAtPrecision = pgEnum("posted_at_precision", ["exact", "relative", "unknown"]);
+export const eventSource = pgEnum("event_source", ["auto", "manual"])
+export const vacancyStatus = pgEnum("vacancy_status", [...VACANCY_STATUSES])
+export const vacancyModality = pgEnum("vacancy_modality", [...VACANCY_MODALITIES])
+export const discardReason = pgEnum("discard_reason", [...DISCARD_REASONS])
+export const postedAtPrecision = pgEnum("posted_at_precision", ["exact", "relative", "unknown"])
 export const outboundEmailStatus = pgEnum("outbound_email_status", [
   "draft",
   "sending",
   "sent",
   "failed",
-]);
+])
 
 /** Perfiles del candidato; cada perfil aísla vacantes, CVs, contactos y fragmentos RAG (#98). */
 export const profiles = pgTable(
@@ -71,7 +71,7 @@ export const profiles = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex("profiles_default_uq").on(t.isDefault).where(sql`${t.isDefault}`)],
-);
+)
 
 /** Plataformas de origen de vacantes; una nueva es una fila, no un cambio de esquema. */
 export const platforms = pgTable("platforms", {
@@ -79,7 +79,7 @@ export const platforms = pgTable("platforms", {
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
   createdAt: createdAt(),
-});
+})
 
 export const companies = pgTable(
   "companies",
@@ -102,7 +102,7 @@ export const companies = pgTable(
     index("companies_profile_id_idx").on(t.profileId),
     uniqueIndex("companies_profile_normalized_uq").on(t.profileId, t.normalizedName),
   ],
-);
+)
 
 export const vacancies = pgTable(
   "vacancies",
@@ -157,7 +157,7 @@ export const vacancies = pgTable(
       sql`(${t.status} = 'discarded') = (${t.discardReason} IS NOT NULL)`,
     ),
   ],
-);
+)
 
 /** Fragmentos del perfil con su embedding; búsqueda exacta, sin índice ANN (D2). */
 export const profileChunks = pgTable(
@@ -184,7 +184,7 @@ export const profileChunks = pgTable(
       t.chunkIndex,
     ),
   ],
-);
+)
 
 /** CVs generados. El PDF no se guarda: es regenerable (C1). */
 export const cvs = pgTable(
@@ -209,7 +209,7 @@ export const cvs = pgTable(
     index("cvs_profile_id_idx").on(t.profileId),
     uniqueIndex("cvs_vacancy_id_uq").on(t.vacancyId),
   ],
-);
+)
 
 export const matchReports = pgTable(
   "match_reports",
@@ -234,7 +234,7 @@ export const matchReports = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("match_reports_cv_id_idx").on(t.cvId)],
-);
+)
 
 /** N postulaciones por vacante: no hay UNIQUE(vacancy_id). `status` está materializado. */
 export const applications = pgTable(
@@ -251,7 +251,7 @@ export const applications = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("applications_vacancy_id_idx").on(t.vacancyId)],
-);
+)
 
 /** Canales de contacto; uno nuevo es una fila. */
 export const channels = pgTable("channels", {
@@ -259,7 +259,7 @@ export const channels = pgTable("channels", {
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
   createdAt: createdAt(),
-});
+})
 
 export const contacts = pgTable(
   "contacts",
@@ -279,7 +279,7 @@ export const contacts = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("contacts_profile_id_idx").on(t.profileId)],
-);
+)
 
 /** Contactos de la vacante (#80); `is_process_start` marca el que inició el proceso (C8). */
 export const vacancyContacts = pgTable(
@@ -300,7 +300,7 @@ export const vacancyContacts = pgTable(
       .on(t.vacancyId)
       .where(sql`${t.isProcessStart}`),
   ],
-);
+)
 
 /**
  * Historial de estados de la vacante (#80): un cambio por fila, con su nota. La API solo
@@ -330,7 +330,7 @@ export const vacancyStatusChanges = pgTable(
       sql`(${t.toStatus} = 'discarded') = (${t.discardReason} IS NOT NULL)`,
     ),
   ],
-);
+)
 
 /**
  * Eventos de una postulación, append-only: sin `updated_at` y con un trigger que impide
@@ -353,7 +353,7 @@ export const applicationEvents = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("application_events_application_id_idx").on(t.applicationId, t.occurredAt)],
-);
+)
 
 export const outboundEmails = pgTable(
   "outbound_emails",
@@ -384,7 +384,7 @@ export const outboundEmails = pgTable(
     check("outbound_emails_owner", sql`${t.applicationId} IS NOT NULL OR ${t.cvId} IS NOT NULL`),
     check("outbound_emails_pdf_sha256_hex", sql`${t.pdfSha256} ~ '^[0-9a-f]{64}$'`),
   ],
-);
+)
 
 /** Estado de sincronización con Gmail. Sin tokens: viven fuera de la base (D10). */
 export const gmailSyncState = pgTable("gmail_sync_state", {
@@ -393,4 +393,4 @@ export const gmailSyncState = pgTable("gmail_sync_state", {
   historyId: text("history_id"),
   lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-});
+})

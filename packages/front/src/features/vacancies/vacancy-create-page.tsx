@@ -1,22 +1,22 @@
-import { VACANCY_MODALITIES, type Vacancy, type VacancyModality } from "@apply/shared";
-import { AlertCircle, ArrowLeft, ExternalLink, Loader2, Save, Sparkles } from "lucide-react";
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
-import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { NativeSelectOption } from "@/components/ui/native-select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
-import { SelectField } from "@/features/applications/select-field";
-import { ApiError, api } from "@/lib/api";
-import type { CreateVacancyInput } from "@/lib/api/vacancies";
-import { readImageFile } from "./image-file";
-import { PosterFields } from "./poster-fields";
-import { EMPTY_POSTER_FORM, type PosterFormValues, toCreateFields } from "./poster-form";
+import { VACANCY_MODALITIES, type Vacancy, type VacancyModality } from "@apply/shared"
+import { AlertCircle, ArrowLeft, ExternalLink, Loader2, Save, Sparkles } from "lucide-react"
+import Link from "next/link"
+import { useEffect, useState } from "react"
+import { toast } from "sonner"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { NativeSelectOption } from "@/components/ui/native-select"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
+import { SelectField } from "@/features/applications/select-field"
+import { ApiError, api } from "@/lib/api"
+import type { CreateVacancyInput } from "@/lib/api/vacancies"
+import { readImageFile } from "./image-file"
+import { PosterFields } from "./poster-fields"
+import { EMPTY_POSTER_FORM, type PosterFormValues, toCreateFields } from "./poster-form"
 import {
   canSubmitSource,
   EMPTY_MANUAL_INPUT,
@@ -25,19 +25,19 @@ import {
   MODALITY_LABEL,
   type SourceInput,
   type SourceMode,
-} from "./vacancy-form";
+} from "./vacancy-form"
 
 async function toSource(mode: SourceMode, input: SourceInput): Promise<CreateVacancyInput> {
   switch (mode) {
     case "text":
-      return { text: input.text };
+      return { text: input.text }
     case "url":
-      return { url: input.url };
+      return { url: input.url }
     case "browser":
-      return { url: input.url, browser: true };
+      return { url: input.url, browser: true }
     case "image":
-      if (!input.image) throw new Error("Elige una imagen");
-      return { image: await readImageFile(input.image) };
+      if (!input.image) throw new Error("Elige una imagen")
+      return { image: await readImageFile(input.image) }
     case "manual":
       return {
         mode: "manual",
@@ -49,48 +49,48 @@ async function toSource(mode: SourceMode, input: SourceInput): Promise<CreateVac
         modality: input.manual.modality || null,
         sourceUrl: input.manual.sourceUrl.trim() || null,
         summary: input.manual.summary.trim(),
-      };
+      }
   }
 }
 
 /** Alta de una vacante desde texto, URL, Chrome, imagen o registro manual sin IA (#111). */
 export function VacancyCreatePage({ onCreated }: { onCreated: (vacancy: Vacancy) => void }) {
-  const [mode, setMode] = useState<SourceMode>("text");
+  const [mode, setMode] = useState<SourceMode>("text")
   const [input, setInput] = useState<SourceInput>({
     text: "",
     url: "",
     image: null,
     manual: EMPTY_MANUAL_INPUT,
-  });
-  const [poster, setPoster] = useState<PosterFormValues>(EMPTY_POSTER_FORM);
-  const [adding, setAdding] = useState(false);
-  const [existingVacancies, setExistingVacancies] = useState<Vacancy[]>([]);
+  })
+  const [poster, setPoster] = useState<PosterFormValues>(EMPTY_POSTER_FORM)
+  const [adding, setAdding] = useState(false)
+  const [existingVacancies, setExistingVacancies] = useState<Vacancy[]>([])
   const [conflict, setConflict] = useState<{ message: string; existingVacancyId: string } | null>(
     null,
-  );
+  )
 
   useEffect(() => {
-    let active = true;
+    let active = true
     api.vacancies
       .list({ archived: "active" })
       .then((list) => {
-        if (active) setExistingVacancies(list);
+        if (active) setExistingVacancies(list)
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
     return () => {
-      active = false;
-    };
-  }, []);
+      active = false
+    }
+  }, [])
 
   const set = (change: Partial<SourceInput>) => {
-    setInput((prev) => ({ ...prev, ...change }));
-    setConflict(null);
-  };
+    setInput((prev) => ({ ...prev, ...change }))
+    setConflict(null)
+  }
 
   const setManual = (change: Partial<ManualVacancyInput>) => {
-    setInput((prev) => ({ ...prev, manual: { ...prev.manual, ...change } }));
-    setConflict(null);
-  };
+    setInput((prev) => ({ ...prev, manual: { ...prev.manual, ...change } }))
+    setConflict(null)
+  }
 
   const advisory = findAdvisoryDuplicate(
     existingVacancies,
@@ -103,27 +103,27 @@ export function VacancyCreatePage({ onCreated }: { onCreated: (vacancy: Vacancy)
       : mode === "url" || mode === "browser"
         ? { url: input.url }
         : {},
-  );
+  )
 
   async function add() {
-    setAdding(true);
-    setConflict(null);
+    setAdding(true)
+    setConflict(null)
     try {
       const v = await api.vacancies.create({
         ...(await toSource(mode, input)),
         ...toCreateFields(poster),
-      });
+      })
       toast.success(
         mode === "manual" ? `Vacante registrada: ${v.title}` : `Vacante analizada: ${v.title}`,
-      );
-      onCreated(v);
+      )
+      onCreated(v)
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && e.existingVacancyId) {
-        setConflict({ message: e.message, existingVacancyId: e.existingVacancyId });
+        setConflict({ message: e.message, existingVacancyId: e.existingVacancyId })
       } else {
-        toast.error((e as Error).message);
+        toast.error((e as Error).message)
       }
-      setAdding(false);
+      setAdding(false)
     }
   }
 
@@ -146,8 +146,8 @@ export function VacancyCreatePage({ onCreated }: { onCreated: (vacancy: Vacancy)
           <Tabs
             value={mode}
             onValueChange={(v) => {
-              setMode(v as SourceMode);
-              setConflict(null);
+              setMode(v as SourceMode)
+              setConflict(null)
             }}
           >
             <TabsList className="grid w-full grid-cols-2 group-data-horizontal/tabs:h-auto sm:grid-cols-5">
@@ -365,5 +365,5 @@ export function VacancyCreatePage({ onCreated }: { onCreated: (vacancy: Vacancy)
         </CardContent>
       </Card>
     </div>
-  );
+  )
 }

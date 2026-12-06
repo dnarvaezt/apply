@@ -1,8 +1,8 @@
-import type { Channel, TrackingMetrics } from "@apply/shared";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { channelLabel } from "../applications/pipeline";
+import type { Channel, TrackingMetrics } from "@apply/shared"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { channelLabel } from "../applications/pipeline"
 
-type CountKey = Exclude<keyof TrackingMetrics, "contactOrigin">;
+type CountKey = Exclude<keyof TrackingMetrics, "contactOrigin">
 
 const METRICS: { key: CountKey; label: string; hint: string }[] = [
   { key: "applications", label: "Postulaciones", hint: "Con evento de postulación." },
@@ -27,15 +27,15 @@ const METRICS: { key: CountKey; label: string; hint: string }[] = [
     label: "Cerradas",
     hint: "Rechazadas, retiradas, cerradas u ofertas resueltas.",
   },
-];
+]
 
 /** Métricas de seguimiento y el origen del primer contacto de cada postulación. */
 export function MetricsView({
   metrics,
   channels,
 }: {
-  metrics: TrackingMetrics;
-  channels: Channel[];
+  metrics: TrackingMetrics
+  channels: Channel[]
 }) {
   return (
     <div className="flex flex-col gap-4" data-id="metrics-view">
@@ -81,5 +81,5 @@ export function MetricsView({
         </CardContent>
       </Card>
     </div>
-  );
+  )
 }

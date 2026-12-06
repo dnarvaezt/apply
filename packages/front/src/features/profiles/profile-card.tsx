@@ -1,21 +1,21 @@
-"use client";
+"use client"
 
-import type { ProfileSummary } from "@apply/shared";
-import { Check, Loader2, Pencil, Star, Trash2 } from "lucide-react";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Badge } from "@/components/reui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import type { ProfileSummary } from "@apply/shared"
+import { Check, Loader2, Pencil, Star, Trash2 } from "lucide-react"
+import { ConfirmDialog } from "@/components/confirm-dialog"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 
 export interface ProfileCardProps {
-  profile: ProfileSummary;
-  isActive: boolean;
-  canDelete: boolean;
-  busy: boolean;
-  onSelect: (id: string) => void;
-  onRename: (profile: ProfileSummary) => void;
-  onPromoteDefault: (id: string) => void;
-  onDelete: (id: string) => void;
+  profile: ProfileSummary
+  isActive: boolean
+  canDelete: boolean
+  busy: boolean
+  onSelect: (id: string) => void
+  onRename: (profile: ProfileSummary) => void
+  onPromoteDefault: (id: string) => void
+  onDelete: (id: string) => void
 }
 
 const STAT_ITEMS = [
@@ -24,7 +24,7 @@ const STAT_ITEMS = [
   { key: "contactsCount", id: "contacts", label: "Contactos" },
   { key: "cvsCount", id: "cvs", label: "CVs" },
   { key: "profileFilesCount", id: "files", label: "Archivos" },
-] as const;
+] as const
 
 /** Tarjeta individual de un perfil con sus métricas cuantitativas y acciones de gestión. */
 export function ProfileCard({
@@ -170,5 +170,5 @@ export function ProfileCard({
         )}
       </CardFooter>
     </Card>
-  );
+  )
 }

@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { parseRelativeDate } from "./relative-date.ts";
+import { describe, expect, it } from "vitest"
+import { parseRelativeDate } from "./relative-date.ts"
 
 /** Fecha de referencia fija: la de creación de la vacante. */
-const NOW = new Date("2026-03-15T12:00:00.000Z");
-const iso = (text: string) => parseRelativeDate(text, NOW)?.toISOString() ?? null;
+const NOW = new Date("2026-03-15T12:00:00.000Z")
+const iso = (text: string) => parseRelativeDate(text, NOW)?.toISOString() ?? null
 
 describe("parseRelativeDate (AC-002)", () => {
   it.each([
@@ -24,8 +24,8 @@ describe("parseRelativeDate (AC-002)", () => {
     ["Hoy", NOW.toISOString()],
     ["hace un momento", NOW.toISOString()],
   ])("español: %s", (text, expected) => {
-    expect(iso(text)).toBe(expected);
-  });
+    expect(iso(text)).toBe(expected)
+  })
 
   it.each([
     ["3 days ago", "2026-03-12T12:00:00.000Z"],
@@ -44,25 +44,25 @@ describe("parseRelativeDate (AC-002)", () => {
     ["just now", NOW.toISOString()],
     ["30 seconds ago", NOW.toISOString()],
   ])("inglés: %s", (text, expected) => {
-    expect(iso(text)).toBe(expected);
-  });
+    expect(iso(text)).toBe(expected)
+  })
 
   it("recorta el día al fin de un mes más corto", () => {
     expect(
       parseRelativeDate("hace 1 mes", new Date("2026-03-31T00:00:00.000Z"))?.toISOString(),
-    ).toBe("2026-02-28T00:00:00.000Z");
-  });
+    ).toBe("2026-02-28T00:00:00.000Z")
+  })
 
   it.each(["", "   ", "pronto", "hace mucho tiempo", "next week", "3 days"])(
     "devuelve null si no es una fecha relativa: %j",
     (text) => {
-      expect(parseRelativeDate(text, NOW)).toBeNull();
+      expect(parseRelativeDate(text, NOW)).toBeNull()
     },
-  );
+  )
 
   it("no cambia la fecha de referencia", () => {
-    const now = new Date(NOW);
-    parseRelativeDate("hace 2 meses", now);
-    expect(now.toISOString()).toBe(NOW.toISOString());
-  });
-});
+    const now = new Date(NOW)
+    parseRelativeDate("hace 2 meses", now)
+    expect(now.toISOString()).toBe(NOW.toISOString())
+  })
+})

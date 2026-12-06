@@ -1,11 +1,11 @@
-import type { QuizEntry } from "@apply/shared";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import type { QuizEntry } from "@apply/shared"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { cn } from "@/lib/utils"
 
 export interface QuizHistoryListProps {
-  history: readonly QuizEntry[];
-  activeId: string | null;
-  onSelect: (id: string) => void;
+  history: readonly QuizEntry[]
+  activeId: string | null
+  onSelect: (id: string) => void
 }
 
 export function QuizHistoryList({ history, activeId, onSelect }: QuizHistoryListProps) {
@@ -23,7 +23,7 @@ export function QuizHistoryList({ history, activeId, onSelect }: QuizHistoryList
         <CardContent data-id="quiz-history-list__content">
           <ul className="flex flex-col gap-2" data-id="quiz-history-list__items">
             {history.map((item) => {
-              const selected = item.id === activeId;
+              const selected = item.id === activeId
               return (
                 <li key={item.id}>
                   <button
@@ -47,11 +47,11 @@ export function QuizHistoryList({ history, activeId, onSelect }: QuizHistoryList
                     </span>
                   </button>
                 </li>
-              );
+              )
             })}
           </ul>
         </CardContent>
       )}
     </Card>
-  );
+  )
 }

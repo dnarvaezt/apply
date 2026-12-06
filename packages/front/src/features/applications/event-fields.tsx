@@ -1,9 +1,9 @@
-import type { Channel } from "@apply/shared";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { NativeSelectOption } from "@/components/ui/native-select";
-import { toLocalInput } from "./pipeline";
-import { SelectField } from "./select-field";
+import type { Channel } from "@apply/shared"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { NativeSelectOption } from "@/components/ui/native-select"
+import { toLocalInput } from "./pipeline"
+import { SelectField } from "./select-field"
 
 /** Canal de la tabla `channels`; vacío es "sin canal". */
 export function ChannelField({
@@ -12,10 +12,10 @@ export function ChannelField({
   value,
   onChange,
 }: {
-  id: string;
-  channels: Channel[];
-  value: string;
-  onChange: (slug: string) => void;
+  id: string
+  channels: Channel[]
+  value: string
+  onChange: (slug: string) => void
 }) {
   return (
     <SelectField id={id} label="Canal" value={value} onChange={onChange}>
@@ -26,7 +26,7 @@ export function ChannelField({
         </NativeSelectOption>
       ))}
     </SelectField>
-  );
+  )
 }
 
 /** Fecha y hora en que ocurrió; no admite el futuro y vacía significa "ahora". */
@@ -35,9 +35,9 @@ export function OccurredAtField({
   value,
   onChange,
 }: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
+  id: string
+  value: string
+  onChange: (value: string) => void
 }) {
   return (
     <div className="flex flex-col gap-1">
@@ -54,5 +54,5 @@ export function OccurredAtField({
         Vacía para usar el momento actual.
       </p>
     </div>
-  );
+  )
 }

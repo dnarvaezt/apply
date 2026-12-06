@@ -1,5 +1,5 @@
-import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react"
+import type { ReactNode } from "react"
 import {
   Empty,
   EmptyContent,
@@ -7,7 +7,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "@/components/ui/empty";
+} from "@/components/ui/empty"
 
 /** Estado vacío con su motivo; `children` dice qué hacer después y `action` lo ofrece. */
 export function EmptyState({
@@ -16,10 +16,10 @@ export function EmptyState({
   action,
   children,
 }: {
-  title: string;
-  icon?: LucideIcon;
-  action?: ReactNode;
-  children?: ReactNode;
+  title: string
+  icon?: LucideIcon
+  action?: ReactNode
+  children?: ReactNode
 }) {
   return (
     <Empty className="border" data-id="empty-state">
@@ -34,5 +34,5 @@ export function EmptyState({
       </EmptyHeader>
       {action && <EmptyContent>{action}</EmptyContent>}
     </Empty>
-  );
+  )
 }

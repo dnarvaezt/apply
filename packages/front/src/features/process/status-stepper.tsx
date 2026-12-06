@@ -1,5 +1,5 @@
-import type { DiscardReason, VacancyProcess, VacancyStatus } from "@apply/shared";
-import { cn } from "cn";
+import type { DiscardReason, VacancyProcess, VacancyStatus } from "@apply/shared"
+import { cn } from "cn"
 import {
   Ban,
   Bookmark,
@@ -15,16 +15,11 @@ import {
   Users,
   UserX,
   X,
-} from "lucide-react";
-import {
-  Stepper,
-  StepperIndicator,
-  StepperItem,
-  StepperSeparator,
-} from "@/components/reui/stepper";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { DISCARD_LABEL, STATUS_LABEL } from "./process-labels";
-import { FLOW_STATUSES, type FlowStatus, flowPosition } from "./status-flow";
+} from "lucide-react"
+import { Stepper, StepperIndicator, StepperItem, StepperSeparator } from "@/components/reui/stepper"
+import { useIsMobile } from "@/hooks/use-mobile"
+import { DISCARD_LABEL, STATUS_LABEL } from "./process-labels"
+import { FLOW_STATUSES, type FlowStatus, flowPosition } from "./status-flow"
 
 /** Ícono de cada paso: guardada, postulada, en contacto, entrevista, prueba, oferta, contratada. */
 const STEP_ICON: Record<FlowStatus, LucideIcon> = {
@@ -35,7 +30,7 @@ const STEP_ICON: Record<FlowStatus, LucideIcon> = {
   assessment: ClipboardCheck,
   offer: Handshake,
   hired: Trophy,
-};
+}
 
 /** Ícono del final de un descarte, según quién lo cerró y por qué. */
 const DISCARD_ICON: Record<DiscardReason, LucideIcon> = {
@@ -43,14 +38,14 @@ const DISCARD_ICON: Record<DiscardReason, LucideIcon> = {
   withdrawn: LogOut,
   closed: Ban,
   no_response: Hourglass,
-};
+}
 
 interface Step {
-  key: VacancyStatus;
-  label: string;
+  key: VacancyStatus
+  label: string
   /** Motivo del descarte, bajo el título del paso final. */
-  detail?: string;
-  icon: LucideIcon;
+  detail?: string
+  icon: LucideIcon
 }
 
 /**
@@ -58,25 +53,25 @@ interface Step {
  * pasos alcanzados y, al final, el descarte con su motivo; los que no se alcanzaron no van.
  */
 function stepsOf(process: Pick<VacancyProcess, "status" | "history" | "discardReason">): {
-  steps: Step[];
-  current: number;
-  cut: boolean;
+  steps: Step[]
+  current: number
+  cut: boolean
 } {
-  const { step, cut } = flowPosition(process);
+  const { step, cut } = flowPosition(process)
   const flow = (cut ? FLOW_STATUSES.slice(0, step) : FLOW_STATUSES).map((status) => ({
     key: status,
     label: STATUS_LABEL[status],
     icon: STEP_ICON[status],
-  }));
-  if (!cut) return { steps: flow, current: step, cut };
-  const reason = process.discardReason;
+  }))
+  if (!cut) return { steps: flow, current: step, cut }
+  const reason = process.discardReason
   const end: Step = {
     key: "discarded" as const,
     label: STATUS_LABEL.discarded,
     detail: reason ? DISCARD_LABEL[reason] : undefined,
     icon: reason ? DISCARD_ICON[reason] : X,
-  };
-  return { steps: [...flow, end], current: flow.length + 1, cut };
+  }
+  return { steps: [...flow, end], current: flow.length + 1, cut }
 }
 
 /**
@@ -88,12 +83,12 @@ export function StatusStepper({
   process,
   onSelect,
 }: {
-  process: Pick<VacancyProcess, "status" | "history" | "discardReason">;
-  onSelect: (status: VacancyStatus) => void;
+  process: Pick<VacancyProcess, "status" | "history" | "discardReason">
+  onSelect: (status: VacancyStatus) => void
 }) {
-  const vertical = useIsMobile();
-  const { steps, current, cut } = stepsOf(process);
-  const last = steps.length;
+  const vertical = useIsMobile()
+  const { steps, current, cut } = stepsOf(process)
+  const last = steps.length
 
   const flow = (
     <Stepper
@@ -106,9 +101,9 @@ export function StatusStepper({
       data-id="status-stepper__flow"
     >
       {steps.map(({ key, label, detail, icon: Icon }, index) => {
-        const step = index + 1;
-        const isCurrent = step === current;
-        const isDiscard = cut && step === last;
+        const step = index + 1
+        const isCurrent = step === current
+        const isDiscard = cut && step === last
         return (
           <StepperItem
             key={key}
@@ -151,11 +146,11 @@ export function StatusStepper({
               <StepperSeparator className="group-data-[orientation=horizontal]/stepper-nav:mt-4 group-data-[orientation=vertical]/stepper-nav:ms-3.75 group-data-[orientation=vertical]/stepper-nav:h-5 data-[state=completed]:bg-primary" />
             )}
           </StepperItem>
-        );
+        )
       })}
     </Stepper>
-  );
-  if (cut) return <div data-id="status-stepper">{flow}</div>;
+  )
+  if (cut) return <div data-id="status-stepper">{flow}</div>
 
   // Mientras el proceso sigue abierto, el otro final posible está a la vista: descartarla.
   return (
@@ -182,5 +177,5 @@ export function StatusStepper({
         </span>
       </button>
     </div>
-  );
+  )
 }

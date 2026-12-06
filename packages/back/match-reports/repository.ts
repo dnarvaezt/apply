@@ -1,13 +1,13 @@
-import type { CvMatchReport, MatchWeights } from "@apply/shared";
-import { and, desc, eq } from "drizzle-orm";
-import { z } from "zod";
-import { matchReports } from "#db";
-import type { Db } from "../db.ts";
-import { formatId, parseId } from "../ids.ts";
+import type { CvMatchReport, MatchWeights } from "@apply/shared"
+import { and, desc, eq } from "drizzle-orm"
+import { z } from "zod"
+import { matchReports } from "#db"
+import type { Db } from "../db.ts"
+import { formatId, parseId } from "../ids.ts"
 
-export type NewMatchReport = Omit<CvMatchReport, "createdAt"> & { cvHash: string };
+export type NewMatchReport = Omit<CvMatchReport, "createdAt"> & { cvHash: string }
 
-const level = z.enum(["fuerte", "parcial", "débil"]);
+const level = z.enum(["fuerte", "parcial", "débil"])
 
 /** Forma de `match_reports.report`: lo que la tabla no guarda en columnas propias. */
 const ReportDetails = z.object({
@@ -25,14 +25,14 @@ const ReportDetails = z.object({
     missing: z.array(z.string()),
     coverage: z.number(),
   }),
-});
+})
 
-const Weights = z.object({ fuerte: z.number(), parcial: z.number(), débil: z.number() });
+const Weights = z.object({ fuerte: z.number(), parcial: z.number(), débil: z.number() })
 
-type Row = typeof matchReports.$inferSelect;
+type Row = typeof matchReports.$inferSelect
 
 function toReport(row: Row): CvMatchReport {
-  const details = ReportDetails.parse(row.report);
+  const details = ReportDetails.parse(row.report)
   return {
     cvId: formatId(row.cvId),
     vacancyId: formatId(row.vacancyId),
@@ -43,16 +43,16 @@ function toReport(row: Row): CvMatchReport {
     embedModel: row.embedModel,
     weights: Weights.parse(row.weights) satisfies MatchWeights,
     createdAt: row.createdAt.toISOString(),
-  };
+  }
 }
 
 /** Informes de match del CV frente a su vacante (D6), uno por cálculo, ligados a `cv_id`. */
 export function createMatchReportsRepository(db: Db) {
   return {
     async save(report: NewMatchReport): Promise<CvMatchReport> {
-      const cvId = parseId(report.cvId);
-      const vacancyId = parseId(report.vacancyId);
-      if (cvId === null || vacancyId === null) throw new Error("Id de CV o de vacante inválido");
+      const cvId = parseId(report.cvId)
+      const vacancyId = parseId(report.vacancyId)
+      if (cvId === null || vacancyId === null) throw new Error("Id de CV o de vacante inválido")
       const [row] = await db
         .insert(matchReports)
         .values({
@@ -65,9 +65,9 @@ export function createMatchReportsRepository(db: Db) {
           cvHash: report.cvHash,
           report: { requirements: report.requirements, keywords: report.keywords },
         })
-        .returning();
-      if (!row) throw new Error("No se pudo guardar el informe de match");
-      return toReport(row);
+        .returning()
+      if (!row) throw new Error("No se pudo guardar el informe de match")
+      return toReport(row)
     },
 
     /** El informe más reciente de ese contenido exacto del CV, calculado con ese algoritmo y modelo. */
@@ -75,8 +75,8 @@ export function createMatchReportsRepository(db: Db) {
       cvId: string,
       key: { cvHash: string; model: string; embedModel: string },
     ): Promise<CvMatchReport | null> {
-      const numeric = parseId(cvId);
-      if (numeric === null) return null;
+      const numeric = parseId(cvId)
+      if (numeric === null) return null
       const [row] = await db
         .select()
         .from(matchReports)
@@ -89,10 +89,10 @@ export function createMatchReportsRepository(db: Db) {
           ),
         )
         .orderBy(desc(matchReports.id))
-        .limit(1);
-      return row ? toReport(row) : null;
+        .limit(1)
+      return row ? toReport(row) : null
     },
-  };
+  }
 }
 
-export type MatchReportsRepository = ReturnType<typeof createMatchReportsRepository>;
+export type MatchReportsRepository = ReturnType<typeof createMatchReportsRepository>

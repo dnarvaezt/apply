@@ -1,18 +1,18 @@
-import { copyFile, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { parseId } from "./ids.ts";
-import { resolveDataDir } from "./paths.ts";
-import { PROFILE_TEMPLATES } from "./templates.ts";
+import { copyFile, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises"
+import path from "node:path"
+import { parseId } from "./ids.ts"
+import { resolveDataDir } from "./paths.ts"
+import { PROFILE_TEMPLATES } from "./templates.ts"
 
-export const DATA_DIR = resolveDataDir(process.env.CV_DATA_DIR);
-export const PROFILE_DIR = path.join(DATA_DIR, "profile");
-export const PROFILES_DIR = path.join(DATA_DIR, "profiles");
+export const DATA_DIR = resolveDataDir(process.env.CV_DATA_DIR)
+export const PROFILE_DIR = path.join(DATA_DIR, "profile")
+export const PROFILES_DIR = path.join(DATA_DIR, "profiles")
 
-const LEGACY_PROFILE_ORDER_FILE = ".order.json";
+const LEGACY_PROFILE_ORDER_FILE = ".order.json"
 
 async function seedTemplates(dir: string): Promise<void> {
   for (const [name, content] of Object.entries(PROFILE_TEMPLATES)) {
-    await writeFile(path.join(dir, name), content, "utf8");
+    await writeFile(path.join(dir, name), content, "utf8")
   }
 }
 
@@ -24,27 +24,27 @@ export async function ensureDataDirs(
   profileDir = PROFILE_DIR,
   profilesDir = profileDir === PROFILE_DIR ? PROFILES_DIR : undefined,
 ): Promise<void> {
-  if (profilesDir) await mkdir(profilesDir, { recursive: true });
-  await mkdir(profileDir, { recursive: true });
-  const existing = await listFiles(profileDir, ".md");
-  if (existing.length === 0) await seedTemplates(profileDir);
+  if (profilesDir) await mkdir(profilesDir, { recursive: true })
+  await mkdir(profileDir, { recursive: true })
+  const existing = await listFiles(profileDir, ".md")
+  if (existing.length === 0) await seedTemplates(profileDir)
 }
 
 /** Ruta aislada `data/profiles/<profileId>`; valida el id con `parseId` contra path traversal. */
 export function profileDir(profileId: string | number, baseDir = DATA_DIR): string {
-  const numeric = parseId(String(profileId));
-  if (numeric === null) throw new Error("Id de perfil inválido");
-  return path.join(baseDir, "profiles", String(numeric));
+  const numeric = parseId(String(profileId))
+  if (numeric === null) throw new Error("Id de perfil inválido")
+  return path.join(baseDir, "profiles", String(numeric))
 }
 
 export interface EnsureProfileDirOptions {
-  legacyDir?: string;
-  dataDir?: string;
+  legacyDir?: string
+  dataDir?: string
 }
 
 async function listLegacyProfileFiles(legacyDir: string): Promise<string[]> {
   try {
-    const entries = await readdir(legacyDir, { withFileTypes: true });
+    const entries = await readdir(legacyDir, { withFileTypes: true })
     return entries
       .filter(
         (entry) =>
@@ -52,10 +52,10 @@ async function listLegacyProfileFiles(legacyDir: string): Promise<string[]> {
           (entry.name.endsWith(".md") || entry.name === LEGACY_PROFILE_ORDER_FILE),
       )
       .map((entry) => entry.name)
-      .sort();
+      .sort()
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw error;
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return []
+    throw error
   }
 }
 
@@ -69,52 +69,52 @@ export async function ensureProfileDir(
   profileId: string | number,
   options: EnsureProfileDirOptions = {},
 ): Promise<string> {
-  const targetDir = profileDir(profileId, options.dataDir);
+  const targetDir = profileDir(profileId, options.dataDir)
   try {
-    await stat(targetDir);
-    return targetDir;
+    await stat(targetDir)
+    return targetDir
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
   }
 
-  await mkdir(targetDir, { recursive: true });
+  await mkdir(targetDir, { recursive: true })
   if (options.legacyDir) {
-    const legacyFiles = await listLegacyProfileFiles(options.legacyDir);
+    const legacyFiles = await listLegacyProfileFiles(options.legacyDir)
     if (legacyFiles.length > 0) {
       for (const name of legacyFiles) {
-        await copyFile(path.join(options.legacyDir, name), path.join(targetDir, name));
+        await copyFile(path.join(options.legacyDir, name), path.join(targetDir, name))
       }
-      return targetDir;
+      return targetDir
     }
   }
 
-  await seedTemplates(targetDir);
-  return targetDir;
+  await seedTemplates(targetDir)
+  return targetDir
 }
 
 export async function listFiles(dir: string, ext: string): Promise<string[]> {
   try {
-    const entries = await readdir(dir);
-    return entries.filter((f) => f.endsWith(ext)).sort();
+    const entries = await readdir(dir)
+    return entries.filter((f) => f.endsWith(ext)).sort()
   } catch {
-    return [];
+    return []
   }
 }
 
 export async function mtime(file: string): Promise<number> {
-  return (await stat(file)).mtimeMs;
+  return (await stat(file)).mtimeMs
 }
 
 export async function removeFile(file: string): Promise<void> {
-  await rm(file, { force: true });
+  await rm(file, { force: true })
 }
 
 /** Evita path traversal: solo nombres simples. */
 export function safeName(name: string, ext: string): string {
-  const base = path.basename(name).replace(/[^\w.\- áéíóúñÁÉÍÓÚÑ]/g, "_");
-  const withExt = base.endsWith(ext) ? base : `${base}${ext}`;
-  if (withExt === ext || withExt.startsWith(".")) throw new Error("Nombre de archivo inválido");
-  return withExt;
+  const base = path.basename(name).replace(/[^\w.\- áéíóúñÁÉÍÓÚÑ]/g, "_")
+  const withExt = base.endsWith(ext) ? base : `${base}${ext}`
+  if (withExt === ext || withExt.startsWith(".")) throw new Error("Nombre de archivo inválido")
+  return withExt
 }
 
 export function slugify(text: string): string {
@@ -124,11 +124,11 @@ export function slugify(text: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
-    .slice(0, 40);
+    .slice(0, 40)
 }
 
 /** Nombre del PDF de un CV: `CV-<persona>-<título>.pdf`, igual al descargar y al enviarlo (#21). */
 export function cvPdfFilename(markdown: string, title: string): string {
-  const name = markdown.match(/^#\s+(.+)$/m)?.[1] ?? "CV";
-  return `CV-${slugify(name)}-${slugify(title)}.pdf`;
+  const name = markdown.match(/^#\s+(.+)$/m)?.[1] ?? "CV"
+  return `CV-${slugify(name)}-${slugify(title)}.pdf`
 }

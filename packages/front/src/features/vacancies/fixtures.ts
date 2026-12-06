@@ -1,4 +1,4 @@
-import type { Vacancy } from "@apply/shared";
+import type { Vacancy } from "@apply/shared"
 
 export function vacancy(overrides: Partial<Vacancy> = {}): Vacancy {
   return {
@@ -29,5 +29,5 @@ export function vacancy(overrides: Partial<Vacancy> = {}): Vacancy {
     discardReason: null,
     archivedAt: null,
     ...overrides,
-  };
+  }
 }

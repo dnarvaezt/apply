@@ -3,26 +3,26 @@ import type {
   Profile,
   ProfileSummary,
   UpdateProfileRequest,
-} from "@apply/shared";
-import { and, asc, count, desc, eq, ne, sql } from "drizzle-orm";
-import { companies, contacts, cvs, profileChunks, profiles, vacancies } from "#db";
-import type { Db, Executor } from "../db.ts";
-import { formatId, parseId } from "../ids.ts";
+} from "@apply/shared"
+import { and, asc, count, desc, eq, ne, sql } from "drizzle-orm"
+import { companies, contacts, cvs, profileChunks, profiles, vacancies } from "#db"
+import type { Db, Executor } from "../db.ts"
+import { formatId, parseId } from "../ids.ts"
 
-type ProfileRow = typeof profiles.$inferSelect;
+type ProfileRow = typeof profiles.$inferSelect
 
-export type ProfileCountsSummary = Omit<ProfileSummary, "profileFilesCount">;
+export type ProfileCountsSummary = Omit<ProfileSummary, "profileFilesCount">
 
 export type RemoveProfileResult =
   | { status: "not_found" }
   | { status: "last_profile" }
   | {
-      status: "deleted";
-      deletedId: string;
-      fallbackProfileId: string;
-      promotedDefaultId: string | null;
-      deletedVacancyIds: string[];
-    };
+      status: "deleted"
+      deletedId: string
+      fallbackProfileId: string
+      promotedDefaultId: string | null
+      deletedVacancyIds: string[]
+    }
 
 function toProfile(row: ProfileRow): Profile {
   return {
@@ -31,7 +31,7 @@ function toProfile(row: ProfileRow): Profile {
     isDefault: row.isDefault,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
-  };
+  }
 }
 
 /**
@@ -43,11 +43,11 @@ export async function resolveDefaultProfileId(db: Executor): Promise<number> {
     .select({ id: profiles.id })
     .from(profiles)
     .where(eq(profiles.isDefault, true))
-    .limit(1);
+    .limit(1)
   if (!row) {
-    throw new Error("No existe un perfil por defecto; corre `npm run db:migrate`");
+    throw new Error("No existe un perfil por defecto; corre `npm run db:migrate`")
   }
-  return row.id;
+  return row.id
 }
 
 export function createProfilesRepository(db: Db) {
@@ -57,8 +57,8 @@ export function createProfilesRepository(db: Db) {
       const rows = await db
         .select()
         .from(profiles)
-        .orderBy(desc(profiles.isDefault), asc(profiles.createdAt), asc(profiles.id));
-      return rows.map(toProfile);
+        .orderBy(desc(profiles.isDefault), asc(profiles.createdAt), asc(profiles.id))
+      return rows.map(toProfile)
     },
 
     /** Resúmenes cuantitativos de BD por perfil (vacantes, CVs, contactos y empresas). */
@@ -67,25 +67,25 @@ export function createProfilesRepository(db: Db) {
         .select({ profileId: vacancies.profileId, vacanciesCnt: count().as("vacancies_cnt") })
         .from(vacancies)
         .groupBy(vacancies.profileId)
-        .as("vacancy_counts");
+        .as("vacancy_counts")
 
       const cvCounts = db
         .select({ profileId: cvs.profileId, cvsCnt: count().as("cvs_cnt") })
         .from(cvs)
         .groupBy(cvs.profileId)
-        .as("cv_counts");
+        .as("cv_counts")
 
       const contactCounts = db
         .select({ profileId: contacts.profileId, contactsCnt: count().as("contacts_cnt") })
         .from(contacts)
         .groupBy(contacts.profileId)
-        .as("contact_counts");
+        .as("contact_counts")
 
       const companyCounts = db
         .select({ profileId: companies.profileId, companiesCnt: count().as("companies_cnt") })
         .from(companies)
         .groupBy(companies.profileId)
-        .as("company_counts");
+        .as("company_counts")
 
       const rows = await db
         .select({
@@ -100,7 +100,7 @@ export function createProfilesRepository(db: Db) {
         .leftJoin(cvCounts, eq(cvCounts.profileId, profiles.id))
         .leftJoin(contactCounts, eq(contactCounts.profileId, profiles.id))
         .leftJoin(companyCounts, eq(companyCounts.profileId, profiles.id))
-        .orderBy(desc(profiles.isDefault), asc(profiles.createdAt), asc(profiles.id));
+        .orderBy(desc(profiles.isDefault), asc(profiles.createdAt), asc(profiles.id))
 
       return rows.map((row) => ({
         ...toProfile(row.profile),
@@ -108,29 +108,29 @@ export function createProfilesRepository(db: Db) {
         cvsCount: row.cvsCount,
         contactsCount: row.contactsCount,
         companiesCount: row.companiesCount,
-      }));
+      }))
     },
 
     async get(id: string): Promise<Profile | null> {
-      const numeric = parseId(id);
-      if (numeric === null) return null;
-      const [row] = await db.select().from(profiles).where(eq(profiles.id, numeric)).limit(1);
-      return row ? toProfile(row) : null;
+      const numeric = parseId(id)
+      if (numeric === null) return null
+      const [row] = await db.select().from(profiles).where(eq(profiles.id, numeric)).limit(1)
+      return row ? toProfile(row) : null
     },
 
     async getDefault(): Promise<Profile | null> {
-      const [row] = await db.select().from(profiles).where(eq(profiles.isDefault, true)).limit(1);
-      return row ? toProfile(row) : null;
+      const [row] = await db.select().from(profiles).where(eq(profiles.isDefault, true)).limit(1)
+      return row ? toProfile(row) : null
     },
 
     async create(input: CreateProfileRequest): Promise<Profile> {
-      const name = input.name.trim();
+      const name = input.name.trim()
       if (name.length === 0) {
-        throw new Error("El nombre del perfil es obligatorio");
+        throw new Error("El nombre del perfil es obligatorio")
       }
-      const [row] = await db.insert(profiles).values({ name, isDefault: false }).returning();
-      if (!row) throw new Error("No se pudo crear el perfil");
-      return toProfile(row);
+      const [row] = await db.insert(profiles).values({ name, isDefault: false }).returning()
+      if (!row) throw new Error("No se pudo crear el perfil")
+      return toProfile(row)
     },
 
     /**
@@ -138,15 +138,15 @@ export function createProfilesRepository(db: Db) {
      * `profiles ORDER BY id ASC FOR UPDATE`.
      */
     async update(id: string, input: UpdateProfileRequest): Promise<Profile | null> {
-      const numeric = parseId(id);
-      if (numeric === null) return null;
+      const numeric = parseId(id)
+      if (numeric === null) return null
 
-      const trimmedName = input.name !== undefined ? input.name.trim() : undefined;
+      const trimmedName = input.name !== undefined ? input.name.trim() : undefined
       if (trimmedName !== undefined && trimmedName.length === 0) {
-        throw new Error("El nombre del perfil es obligatorio");
+        throw new Error("El nombre del perfil es obligatorio")
       }
       if (trimmedName === undefined && input.isDefault !== true) {
-        throw new Error("Debe indicar al menos un campo para actualizar");
+        throw new Error("Debe indicar al menos un campo para actualizar")
       }
 
       return db.transaction(async (tx) => {
@@ -154,18 +154,18 @@ export function createProfilesRepository(db: Db) {
           .select({ id: profiles.id })
           .from(profiles)
           .orderBy(asc(profiles.id))
-          .for("update");
+          .for("update")
 
         if (!locked.some((row) => row.id === numeric)) {
-          return null;
+          return null
         }
 
-        const now = new Date();
+        const now = new Date()
         if (input.isDefault === true) {
           await tx
             .update(profiles)
             .set({ isDefault: false, updatedAt: now })
-            .where(and(eq(profiles.isDefault, true), ne(profiles.id, numeric)));
+            .where(and(eq(profiles.isDefault, true), ne(profiles.id, numeric)))
         }
 
         const [updated] = await tx
@@ -176,10 +176,10 @@ export function createProfilesRepository(db: Db) {
             updatedAt: now,
           })
           .where(eq(profiles.id, numeric))
-          .returning();
+          .returning()
 
-        return updated ? toProfile(updated) : null;
-      });
+        return updated ? toProfile(updated) : null
+      })
     },
 
     /**
@@ -187,23 +187,23 @@ export function createProfilesRepository(db: Db) {
      * bloqueos y borrado referencial, promoviendo el `MIN(id)` restante si el eliminado era default.
      */
     async remove(id: string): Promise<RemoveProfileResult> {
-      const numeric = parseId(id);
-      if (numeric === null) return { status: "not_found" };
+      const numeric = parseId(id)
+      if (numeric === null) return { status: "not_found" }
 
       return db.transaction(async (tx) => {
         // 1. Advisory lock del índice RAG antes de bloquear tablas (mismo orden que profile_chunks)
-        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('profile_chunks'), ${numeric})`);
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('profile_chunks'), ${numeric})`)
 
         // 2. Lock canónico de profiles
         const profileRows = await tx
           .select({ id: profiles.id, isDefault: profiles.isDefault })
           .from(profiles)
           .orderBy(asc(profiles.id))
-          .for("update");
+          .for("update")
 
-        const target = profileRows.find((row) => row.id === numeric);
-        if (!target) return { status: "not_found" };
-        if (profileRows.length <= 1) return { status: "last_profile" };
+        const target = profileRows.find((row) => row.id === numeric)
+        if (!target) return { status: "not_found" }
+        if (profileRows.length <= 1) return { status: "last_profile" }
 
         // 3. Locks FOR UPDATE (ORDER BY id ASC) en orden canónico:
         //    profiles -> applications -> vacancies -> cvs -> contacts -> companies
@@ -213,38 +213,38 @@ export function createProfilesRepository(db: Db) {
              OR cv_id IN (SELECT id FROM cvs WHERE profile_id = ${numeric})
           ORDER BY id ASC
           FOR UPDATE
-        `);
+        `)
 
         await tx
           .select({ id: vacancies.id })
           .from(vacancies)
           .where(eq(vacancies.profileId, numeric))
           .orderBy(asc(vacancies.id))
-          .for("update");
+          .for("update")
 
         await tx
           .select({ id: cvs.id })
           .from(cvs)
           .where(eq(cvs.profileId, numeric))
           .orderBy(asc(cvs.id))
-          .for("update");
+          .for("update")
 
         await tx
           .select({ id: contacts.id })
           .from(contacts)
           .where(eq(contacts.profileId, numeric))
           .orderBy(asc(contacts.id))
-          .for("update");
+          .for("update")
 
         await tx
           .select({ id: companies.id })
           .from(companies)
           .where(eq(companies.profileId, numeric))
           .orderBy(asc(companies.id))
-          .for("update");
+          .for("update")
 
         // 4. Bypass controlado del trigger append-only de application_events solo para esta transacción
-        await tx.execute(sql`SELECT set_config('apply.allow_profile_purge', 'on', true)`);
+        await tx.execute(sql`SELECT set_config('apply.allow_profile_purge', 'on', true)`)
 
         // 5. Borrado en orden referencial estricto con predicados OR completos
         await tx.execute(sql`
@@ -255,13 +255,13 @@ export function createProfilesRepository(db: Db) {
                WHERE vacancy_id IN (SELECT id FROM vacancies WHERE profile_id = ${numeric})
                   OR cv_id IN (SELECT id FROM cvs WHERE profile_id = ${numeric})
              )
-        `);
+        `)
 
         await tx.execute(sql`
           DELETE FROM match_reports
           WHERE cv_id IN (SELECT id FROM cvs WHERE profile_id = ${numeric})
              OR vacancy_id IN (SELECT id FROM vacancies WHERE profile_id = ${numeric})
-        `);
+        `)
 
         await tx.execute(sql`
           DELETE FROM application_events
@@ -271,53 +271,53 @@ export function createProfilesRepository(db: Db) {
                OR cv_id IN (SELECT id FROM cvs WHERE profile_id = ${numeric})
           )
              OR contact_id IN (SELECT id FROM contacts WHERE profile_id = ${numeric})
-        `);
+        `)
 
         await tx.execute(sql`
           DELETE FROM applications
           WHERE vacancy_id IN (SELECT id FROM vacancies WHERE profile_id = ${numeric})
              OR cv_id IN (SELECT id FROM cvs WHERE profile_id = ${numeric})
-        `);
+        `)
 
         await tx.execute(sql`
           DELETE FROM vacancy_contacts
           WHERE vacancy_id IN (SELECT id FROM vacancies WHERE profile_id = ${numeric})
              OR contact_id IN (SELECT id FROM contacts WHERE profile_id = ${numeric})
-        `);
+        `)
 
         await tx.execute(sql`
           DELETE FROM cvs
           WHERE profile_id = ${numeric}
              OR vacancy_id IN (SELECT id FROM vacancies WHERE profile_id = ${numeric})
-        `);
+        `)
 
         const deletedVacancies = await tx
           .delete(vacancies)
           .where(eq(vacancies.profileId, numeric))
-          .returning({ id: vacancies.id });
-        const deletedVacancyIds = deletedVacancies.map((v) => formatId(v.id));
+          .returning({ id: vacancies.id })
+        const deletedVacancyIds = deletedVacancies.map((v) => formatId(v.id))
 
-        await tx.delete(contacts).where(eq(contacts.profileId, numeric));
-        await tx.delete(companies).where(eq(companies.profileId, numeric));
-        await tx.delete(profileChunks).where(eq(profileChunks.profileId, numeric));
-        await tx.delete(profiles).where(eq(profiles.id, numeric));
+        await tx.delete(contacts).where(eq(contacts.profileId, numeric))
+        await tx.delete(companies).where(eq(companies.profileId, numeric))
+        await tx.delete(profileChunks).where(eq(profileChunks.profileId, numeric))
+        await tx.delete(profiles).where(eq(profiles.id, numeric))
 
         // 6. Promoción del MIN(id) restante si el perfil eliminado era el predeterminado
-        const remaining = profileRows.filter((row) => row.id !== numeric);
-        let fallbackProfileId: string;
-        let promotedDefaultId: string | null = null;
+        const remaining = profileRows.filter((row) => row.id !== numeric)
+        let fallbackProfileId: string
+        let promotedDefaultId: string | null = null
 
         if (target.isDefault) {
-          const promoted = remaining[0];
+          const promoted = remaining[0]
           await tx
             .update(profiles)
             .set({ isDefault: true, updatedAt: new Date() })
-            .where(eq(profiles.id, promoted.id));
-          fallbackProfileId = formatId(promoted.id);
-          promotedDefaultId = fallbackProfileId;
+            .where(eq(profiles.id, promoted.id))
+          fallbackProfileId = formatId(promoted.id)
+          promotedDefaultId = fallbackProfileId
         } else {
-          const currentDefault = remaining.find((row) => row.isDefault) ?? remaining[0];
-          fallbackProfileId = formatId(currentDefault.id);
+          const currentDefault = remaining.find((row) => row.isDefault) ?? remaining[0]
+          fallbackProfileId = formatId(currentDefault.id)
         }
 
         return {
@@ -326,10 +326,10 @@ export function createProfilesRepository(db: Db) {
           fallbackProfileId,
           promotedDefaultId,
           deletedVacancyIds,
-        };
-      });
+        }
+      })
     },
-  };
+  }
 }
 
-export type ProfilesRepository = ReturnType<typeof createProfilesRepository>;
+export type ProfilesRepository = ReturnType<typeof createProfilesRepository>

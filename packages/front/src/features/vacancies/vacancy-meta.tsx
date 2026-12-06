@@ -1,4 +1,4 @@
-import type { Vacancy } from "@apply/shared";
+import type { Vacancy } from "@apply/shared"
 import {
   Banknote,
   Building2,
@@ -8,15 +8,15 @@ import {
   type LucideIcon,
   MapPin,
   TrendingUp,
-} from "lucide-react";
-import Link from "next/link";
-import type { ReactNode } from "react";
-import { MODALITY_LABEL } from "./vacancy-form";
+} from "lucide-react"
+import Link from "next/link"
+import type { ReactNode } from "react"
+import { MODALITY_LABEL } from "./vacancy-form"
 
-const LANGUAGE_LABEL: Record<Vacancy["language"], string> = { es: "Español", en: "Inglés" };
+const LANGUAGE_LABEL: Record<Vacancy["language"], string> = { es: "Español", en: "Inglés" }
 
 /** Nombre legible de la plataforma: `linkedin` → `Linkedin`. */
-const platformName = (slug: string) => slug.charAt(0).toUpperCase() + slug.slice(1);
+const platformName = (slug: string) => slug.charAt(0).toUpperCase() + slug.slice(1)
 
 /** Empresa, ubicación, seniority, idioma y enlace a la publicación original. */
 export function VacancyMeta({ vacancy }: { vacancy: Vacancy }) {
@@ -62,7 +62,7 @@ export function VacancyMeta({ vacancy }: { vacancy: Vacancy }) {
         )}
       </li>
     </ul>
-  );
+  )
 }
 
 function MetaItem({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
@@ -71,5 +71,5 @@ function MetaItem({ icon: Icon, children }: { icon: LucideIcon; children: ReactN
       <Icon className="size-4 shrink-0" aria-hidden="true" />
       <span className="min-w-0 break-words">{children}</span>
     </li>
-  );
+  )
 }

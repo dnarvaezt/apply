@@ -9,6 +9,6 @@ export function normalizeCompanyName(name: string): string {
     .toLowerCase()
     .replace(/['’.]/g, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-  return key || name.trim().toLowerCase();
+    .trim()
+  return key || name.trim().toLowerCase()
 }

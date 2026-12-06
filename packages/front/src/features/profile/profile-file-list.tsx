@@ -1,25 +1,25 @@
-import type { ProfileOrder } from "@apply/shared";
-import { ArrowDown, ArrowUp, Check, Pencil, X } from "lucide-react";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
-import { baseName } from "./profile-order.ts";
+import type { ProfileOrder } from "@apply/shared"
+import { ArrowDown, ArrowUp, Check, Pencil, X } from "lucide-react"
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { cn } from "@/lib/utils"
+import { baseName } from "./profile-order.ts"
 
 const MODES: { mode: ProfileOrder["mode"]; label: string }[] = [
   { mode: "custom", label: "Personalizado" },
   { mode: "alpha", label: "A–Z" },
-];
+]
 
 export interface ProfileFileListProps {
-  names: string[];
-  selected: string | null;
-  mode: ProfileOrder["mode"];
-  onOpen: (name: string) => void;
-  onModeChange: (mode: ProfileOrder["mode"]) => void;
-  onMove: (name: string, delta: -1 | 1) => void;
+  names: string[]
+  selected: string | null
+  mode: ProfileOrder["mode"]
+  onOpen: (name: string) => void
+  onModeChange: (mode: ProfileOrder["mode"]) => void
+  onMove: (name: string, delta: -1 | 1) => void
   /** Resuelve `true` si el renombre se guardó. */
-  onRename: (from: string, to: string) => Promise<boolean>;
+  onRename: (from: string, to: string) => Promise<boolean>
 }
 
 /** Los archivos del perfil: abrir, ordenar (manual o A–Z) y renombrar sin perder `.md`. */
@@ -32,22 +32,22 @@ export function ProfileFileList({
   onMove,
   onRename,
 }: ProfileFileListProps) {
-  const [editing, setEditing] = useState<string | null>(null);
-  const [value, setValue] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null)
+  const [value, setValue] = useState("")
+  const [saving, setSaving] = useState(false)
 
   function startRename(name: string) {
-    setEditing(name);
-    setValue(baseName(name));
+    setEditing(name)
+    setValue(baseName(name))
   }
 
   async function submitRename(from: string) {
-    const to = value.trim();
-    if (!to || saving) return;
-    setSaving(true);
-    const ok = await onRename(from, to);
-    setSaving(false);
-    if (ok) setEditing(null);
+    const to = value.trim()
+    if (!to || saving) return
+    setSaving(true)
+    const ok = await onRename(from, to)
+    setSaving(false)
+    if (ok) setEditing(null)
   }
 
   return (
@@ -75,8 +75,8 @@ export function ProfileFileList({
               <form
                 className="flex items-center gap-1"
                 onSubmit={(e) => {
-                  e.preventDefault();
-                  void submitRename(name);
+                  e.preventDefault()
+                  void submitRename(name)
                 }}
               >
                 <label className="sr-only" htmlFor="profile-rename">
@@ -160,5 +160,5 @@ export function ProfileFileList({
         )}
       </ul>
     </div>
-  );
+  )
 }

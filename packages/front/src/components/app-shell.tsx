@@ -1,9 +1,9 @@
-"use client";
+"use client"
 
-import { BarChart3, Briefcase, Building2, CircleHelp, Mail, UserRound } from "lucide-react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { BarChart3, Briefcase, Building2, CircleHelp, Mail, UserRound } from "lucide-react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import type { ReactNode } from "react"
 import {
   Sidebar,
   SidebarContent,
@@ -19,12 +19,12 @@ import {
   SidebarRail,
   SidebarTrigger,
   useSidebar,
-} from "@/components/ui/sidebar";
-import { Toaster } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { isGmailEnabled } from "@/features/gmail/gmail-enabled";
-import { ProfileProvider, useProfile } from "@/features/profiles/profile-provider";
-import { ProfileSwitcher } from "@/features/profiles/profile-switcher";
+} from "@/components/ui/sidebar"
+import { Toaster } from "@/components/ui/sonner"
+import { TooltipProvider } from "@/components/ui/tooltip"
+import { isGmailEnabled } from "@/features/gmail/gmail-enabled"
+import { ProfileProvider, useProfile } from "@/features/profiles/profile-provider"
+import { ProfileSwitcher } from "@/features/profiles/profile-switcher"
 
 const SECTIONS = [
   { href: "/profile", label: "Mi perfil", icon: UserRound },
@@ -33,15 +33,15 @@ const SECTIONS = [
   { href: "/quiz", label: "Cuestionarios", icon: CircleHelp },
   { href: "/metrics", label: "Métricas", icon: BarChart3 },
   { href: "/gmail", label: "Gmail", icon: Mail },
-] as const;
+] as const
 
 function isActive(pathname: string, href: string) {
-  return pathname === href || pathname.startsWith(`${href}/`);
+  return pathname === href || pathname.startsWith(`${href}/`)
 }
 
 /** Navegación entre secciones; cada sección es una ruta. En móvil cierra el panel al elegir. */
 function SectionNav({ pathname }: { pathname: string }) {
-  const { setOpenMobile } = useSidebar();
+  const { setOpenMobile } = useSidebar()
   return (
     <SidebarContent data-id="app-shell__nav">
       <SidebarGroup>
@@ -50,7 +50,7 @@ function SectionNav({ pathname }: { pathname: string }) {
             <SidebarMenu>
               {SECTIONS.filter(({ href }) => href !== "/gmail" || isGmailEnabled()).map(
                 ({ href, label, icon: Icon }) => {
-                  const active = isActive(pathname, href);
+                  const active = isActive(pathname, href)
                   return (
                     <SidebarMenuItem key={href}>
                       <SidebarMenuButton
@@ -68,7 +68,7 @@ function SectionNav({ pathname }: { pathname: string }) {
                         <span>{label}</span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
-                  );
+                  )
                 },
               )}
             </SidebarMenu>
@@ -76,14 +76,14 @@ function SectionNav({ pathname }: { pathname: string }) {
         </SidebarGroupContent>
       </SidebarGroup>
     </SidebarContent>
-  );
+  )
 }
 
 function AppShellContent({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
-  const { activeProfileId } = useProfile();
-  const section = SECTIONS.find(({ href }) => isActive(pathname, href));
-  const title = pathname === "/profiles" ? "Perfiles" : (section?.label ?? "Apply");
+  const pathname = usePathname()
+  const { activeProfileId } = useProfile()
+  const section = SECTIONS.find(({ href }) => isActive(pathname, href))
+  const title = pathname === "/profiles" ? "Perfiles" : (section?.label ?? "Apply")
 
   return (
     <TooltipProvider>
@@ -122,7 +122,7 @@ function AppShellContent({ children }: { children: ReactNode }) {
         <Toaster richColors position="bottom-right" />
       </SidebarProvider>
     </TooltipProvider>
-  );
+  )
 }
 
 /** Layout de la app: barra lateral con las secciones y el contenido de la ruta al lado. */
@@ -131,5 +131,5 @@ export function AppShell({ children }: { children: ReactNode }) {
     <ProfileProvider>
       <AppShellContent>{children}</AppShellContent>
     </ProfileProvider>
-  );
+  )
 }

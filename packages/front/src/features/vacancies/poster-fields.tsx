@@ -1,12 +1,12 @@
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import type { PosterFormValues } from "./poster-form";
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import type { PosterFormValues } from "./poster-form"
 
 const FIELDS: {
-  key: keyof PosterFormValues;
-  label: string;
-  type: string;
-  placeholder?: string;
+  key: keyof PosterFormValues
+  label: string
+  type: string
+  placeholder?: string
 }[] = [
   { key: "posterName", label: "Publicada por", type: "text", placeholder: "Nombre" },
   { key: "posterTitle", label: "Cargo de quien publica", type: "text", placeholder: "Recruiter" },
@@ -17,7 +17,7 @@ const FIELDS: {
     placeholder: "https://…",
   },
   { key: "postedAt", label: "Fecha de publicación", type: "date" },
-];
+]
 
 /** Campos manuales de quién publicó y cuándo; `idPrefix` evita ids repetidos en la página. */
 export function PosterFields({
@@ -26,10 +26,10 @@ export function PosterFields({
   onChange,
   disabled,
 }: {
-  idPrefix: string;
-  values: PosterFormValues;
-  onChange: (values: PosterFormValues) => void;
-  disabled?: boolean;
+  idPrefix: string
+  values: PosterFormValues
+  onChange: (values: PosterFormValues) => void
+  disabled?: boolean
 }) {
   return (
     <div className="grid gap-2 sm:grid-cols-2">
@@ -49,5 +49,5 @@ export function PosterFields({
         </div>
       ))}
     </div>
-  );
+  )
 }

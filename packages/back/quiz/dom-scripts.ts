@@ -1,7 +1,7 @@
 export const VISIBILITY_CHECK_JS = `() => ({
   visible: document.visibilityState === "visible",
   focused: document.hasFocus(),
-})`;
+})`
 
 export const DOM_EXTRACTION_JS = `() => {
   const hashStr = (str) => {
@@ -160,4 +160,4 @@ export const DOM_EXTRACTION_JS = `() => {
     viewportHeight: window.innerHeight || 0,
     scrollHeight,
   };
-}`;
+}`

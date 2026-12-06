@@ -1,9 +1,9 @@
-import type { ApplicationEventType, ContactOrigin, TrackingMetrics } from "@apply/shared";
-import { and, asc, count, countDistinct, desc, eq, exists, inArray, or, sql } from "drizzle-orm";
-import { applicationEvents, applications, channels, vacancies, vacancyContacts } from "#db";
-import { CLASSIFIED, type ClassifiedDefinition } from "../applications/classified.ts";
-import { activeStatusesFrom } from "../applications/status.ts";
-import type { Db } from "../db.ts";
+import type { ApplicationEventType, ContactOrigin, TrackingMetrics } from "@apply/shared"
+import { and, asc, count, countDistinct, desc, eq, exists, inArray, or, sql } from "drizzle-orm"
+import { applicationEvents, applications, channels, vacancies, vacancyContacts } from "#db"
+import { CLASSIFIED, type ClassifiedDefinition } from "../applications/classified.ts"
+import { activeStatusesFrom } from "../applications/status.ts"
+import type { Db } from "../db.ts"
 
 /** Eventos que cuentan como contacto de la empresa (REQ-002, REQ-005). */
 const CONTACT_EVENT_TYPES: ApplicationEventType[] = [
@@ -11,7 +11,7 @@ const CONTACT_EVENT_TYPES: ApplicationEventType[] = [
   "interview",
   "assessment",
   "offer",
-];
+]
 
 export function createMetricsRepository(db: Db) {
   async function appliedCount(profileId: number): Promise<number> {
@@ -20,8 +20,8 @@ export function createMetricsRepository(db: Db) {
       .from(applicationEvents)
       .innerJoin(applications, eq(applications.id, applicationEvents.applicationId))
       .innerJoin(vacancies, eq(vacancies.id, applications.vacancyId))
-      .where(and(eq(applicationEvents.type, "applied"), eq(vacancies.profileId, profileId)));
-    return row?.value ?? 0;
+      .where(and(eq(applicationEvents.type, "applied"), eq(vacancies.profileId, profileId)))
+    return row?.value ?? 0
   }
 
   async function companiesContacted(profileId: number): Promise<number> {
@@ -35,8 +35,8 @@ export function createMetricsRepository(db: Db) {
           inArray(applicationEvents.type, CONTACT_EVENT_TYPES),
           eq(vacancies.profileId, profileId),
         ),
-      );
-    return row?.value ?? 0;
+      )
+    return row?.value ?? 0
   }
 
   async function classified(profileId: number, definition: ClassifiedDefinition): Promise<number> {
@@ -48,7 +48,7 @@ export function createMetricsRepository(db: Db) {
           eq(applicationEvents.applicationId, applications.id),
           inArray(applicationEvents.type, [...definition.eventTypes]),
         ),
-      );
+      )
     const startedByContact = db
       .select({ one: sql`1` })
       .from(vacancyContacts)
@@ -57,7 +57,7 @@ export function createMetricsRepository(db: Db) {
           eq(vacancyContacts.vacancyId, applications.vacancyId),
           eq(vacancyContacts.isProcessStart, true),
         ),
-      );
+      )
     const [row] = await db
       .select({ value: count() })
       .from(applications)
@@ -70,8 +70,8 @@ export function createMetricsRepository(db: Db) {
             definition.processStartContact ? exists(startedByContact) : undefined,
           ),
         ),
-      );
-    return row?.value ?? 0;
+      )
+    return row?.value ?? 0
   }
 
   async function contactOrigin(profileId: number): Promise<ContactOrigin[]> {
@@ -89,18 +89,18 @@ export function createMetricsRepository(db: Db) {
         ),
       )
       .orderBy(applicationEvents.applicationId, applicationEvents.occurredAt, applicationEvents.id)
-      .as("first_contact");
+      .as("first_contact")
     return db
       .select({ channel: channels.slug, count: count() })
       .from(firstContact)
       .leftJoin(channels, eq(channels.id, firstContact.channelId))
       .groupBy(channels.slug)
-      .orderBy(desc(count()), asc(channels.slug));
+      .orderBy(desc(count()), asc(channels.slug))
   }
 
   async function byStatus(profileId: number) {
-    const active = inArray(applications.status, activeStatusesFrom("applied"));
-    const advanced = inArray(applications.status, activeStatusesFrom("contacted"));
+    const active = inArray(applications.status, activeStatusesFrom("applied"))
+    const advanced = inArray(applications.status, activeStatusesFrom("contacted"))
     const [row] = await db
       .select({
         open: sql<number>`count(*) filter (where ${active})`.mapWith(Number),
@@ -109,8 +109,8 @@ export function createMetricsRepository(db: Db) {
       })
       .from(applications)
       .innerJoin(vacancies, eq(vacancies.id, applications.vacancyId))
-      .where(eq(vacancies.profileId, profileId));
-    return row ?? { open: 0, closed: 0, activeProcesses: 0 };
+      .where(eq(vacancies.profileId, profileId))
+    return row ?? { open: 0, closed: 0, activeProcesses: 0 }
   }
 
   return {
@@ -125,7 +125,7 @@ export function createMetricsRepository(db: Db) {
         classified(profileId, definition),
         contactOrigin(profileId),
         byStatus(profileId),
-      ]);
+      ])
       return {
         applications: applied,
         companiesContacted: companies,
@@ -134,9 +134,9 @@ export function createMetricsRepository(db: Db) {
         contactOrigin: origin,
         open: status.open,
         closed: status.closed,
-      };
+      }
     },
-  };
+  }
 }
 
-export type MetricsRepository = ReturnType<typeof createMetricsRepository>;
+export type MetricsRepository = ReturnType<typeof createMetricsRepository>

@@ -1,6 +1,6 @@
-import type { Channel, StatusChange } from "@apply/shared";
-import { ArrowLeft, ArrowRight, Ban, type LucideIcon, Play, RotateCcw } from "lucide-react";
-import { Badge, type BadgeProps } from "@/components/reui/badge";
+import type { Channel, StatusChange } from "@apply/shared"
+import { ArrowLeft, ArrowRight, Ban, type LucideIcon, Play, RotateCcw } from "lucide-react"
+import { Badge, type BadgeProps } from "@/components/reui/badge"
 import {
   Timeline,
   TimelineContent,
@@ -10,10 +10,10 @@ import {
   TimelineItem,
   TimelineSeparator,
   TimelineTitle,
-} from "@/components/reui/timeline";
-import { channelLabel } from "@/features/applications/pipeline";
-import { STATUS_LABEL, statusText } from "./process-labels";
-import { type MoveDirection, moveDirection } from "./status-flow";
+} from "@/components/reui/timeline"
+import { channelLabel } from "@/features/applications/pipeline"
+import { STATUS_LABEL, statusText } from "./process-labels"
+import { type MoveDirection, moveDirection } from "./status-flow"
 
 /** Cómo se lee cada dirección del cambio dentro del flujo. */
 const DIRECTION: Record<
@@ -25,17 +25,17 @@ const DIRECTION: Record<
   backward: { label: "Retrocede", icon: ArrowLeft, variant: "warning-light" },
   discard: { label: "Descarta", icon: Ban, variant: "destructive-light" },
   reopen: { label: "Reabre", icon: RotateCcw, variant: "info-light" },
-};
+}
 
-const formatter = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
+const formatter = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" })
 
 /** Cambios de estado, del más reciente al más antiguo, con su dirección en el flujo y su nota. */
 export function StatusHistory({
   history,
   channels,
 }: {
-  history: StatusChange[];
-  channels: Channel[];
+  history: StatusChange[]
+  channels: Channel[]
 }) {
   return (
     <section
@@ -94,15 +94,15 @@ export function StatusHistory({
         </Timeline>
       )}
     </section>
-  );
+  )
 }
 
 function DirectionBadge({ direction }: { direction: MoveDirection }) {
-  const { label, icon: Icon, variant } = DIRECTION[direction];
+  const { label, icon: Icon, variant } = DIRECTION[direction]
   return (
     <Badge variant={variant} data-id="status-history__direction">
       <Icon aria-hidden="true" />
       {label}
     </Badge>
-  );
+  )
 }

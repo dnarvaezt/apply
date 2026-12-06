@@ -1,10 +1,10 @@
-import type { ApplicationContact, ContactInput, NewApplicationContactRequest } from "@apply/shared";
-import { Flag, Pencil, UserPlus, Users } from "lucide-react";
-import { useState } from "react";
-import { EmptyState } from "@/components/empty-state";
-import { Badge } from "@/components/reui/badge";
-import { Button } from "@/components/ui/button";
-import { ContactForm } from "./contact-form";
+import type { ApplicationContact, ContactInput, NewApplicationContactRequest } from "@apply/shared"
+import { Flag, Pencil, UserPlus, Users } from "lucide-react"
+import { useState } from "react"
+import { EmptyState } from "@/components/empty-state"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/ui/button"
+import { ContactForm } from "./contact-form"
 
 /** Contactos de la postulación: alta, edición y marca de inicio de proceso (REQ-002, REQ-005). */
 export function ContactsPanel({
@@ -13,25 +13,25 @@ export function ContactsPanel({
   onUpdate,
   onMarkProcessStart,
 }: {
-  contacts: ApplicationContact[];
-  onAdd: (req: NewApplicationContactRequest) => Promise<boolean>;
-  onUpdate: (id: string, input: ContactInput) => Promise<boolean>;
-  onMarkProcessStart: (id: string, isProcessStart: boolean) => Promise<void>;
+  contacts: ApplicationContact[]
+  onAdd: (req: NewApplicationContactRequest) => Promise<boolean>
+  onUpdate: (id: string, input: ContactInput) => Promise<boolean>
+  onMarkProcessStart: (id: string, isProcessStart: boolean) => Promise<void>
 }) {
   /** `"new"` mientras se agrega uno; el id del contacto mientras se edita. */
-  const [editing, setEditing] = useState<string | null>(null);
-  const close = () => setEditing(null);
+  const [editing, setEditing] = useState<string | null>(null)
+  const close = () => setEditing(null)
   const closeIfSaved = (saved: boolean) => {
-    if (saved) close();
-    return saved;
-  };
+    if (saved) close()
+    return saved
+  }
 
   const addButton = (
     <Button variant="outline" onClick={() => setEditing("new")}>
       <UserPlus /> Agregar contacto
     </Button>
-  );
-  const empty = contacts.length === 0;
+  )
+  const empty = contacts.length === 0
 
   return (
     <section
@@ -86,7 +86,7 @@ export function ContactsPanel({
         />
       )}
     </section>
-  );
+  )
 }
 
 function ContactRow({
@@ -94,13 +94,13 @@ function ContactRow({
   onEdit,
   onMarkProcessStart,
 }: {
-  contact: ApplicationContact;
-  onEdit: () => void;
-  onMarkProcessStart: (id: string, isProcessStart: boolean) => Promise<void>;
+  contact: ApplicationContact
+  onEdit: () => void
+  onMarkProcessStart: (id: string, isProcessStart: boolean) => Promise<void>
 }) {
   const toggle = c.isProcessStart
     ? { label: "Quitar inicio", name: `Quitar inicio de ${c.name}` }
-    : { label: "Marcar inicio", name: `Marcar inicio con ${c.name}` };
+    : { label: "Marcar inicio", name: `Marcar inicio con ${c.name}` }
   return (
     <li
       className="flex flex-wrap items-start justify-between gap-2 rounded-lg border p-3 text-sm"
@@ -141,5 +141,5 @@ function ContactRow({
         </Button>
       </div>
     </li>
-  );
+  )
 }

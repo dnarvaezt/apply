@@ -1,6 +1,6 @@
-import type { GmailSyncStatus } from "@apply/shared";
+import type { GmailSyncStatus } from "@apply/shared"
 
-const formatter = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
+const formatter = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" })
 
 /**
  * Cobertura declarada de la detección de respuestas (#22, C7): qué revisa Gmail y qué se
@@ -33,5 +33,5 @@ export function ReplySyncNotice({ status }: { status: GmailSyncStatus | null }) 
         </p>
       )}
     </aside>
-  );
+  )
 }

@@ -1,6 +1,6 @@
-"use client";
+"use client"
 
-import type { CompanyDetail } from "@apply/shared";
+import type { CompanyDetail } from "@apply/shared"
 import {
   AlertCircle,
   Archive,
@@ -13,53 +13,53 @@ import {
   RotateCcw,
   Save,
   Users,
-} from "lucide-react";
-import Link from "next/link";
-import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
-import { toast } from "sonner";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { EmptyState } from "@/components/empty-state";
-import { LoadFailure, LoadingBlock } from "@/components/load-state";
-import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
-import { Badge } from "@/components/reui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { VacancyStatusBadge } from "@/features/process/vacancy-status-badge";
-import { ApiError, api } from "@/lib/api";
-import { useLoad } from "@/lib/use-load";
+} from "lucide-react"
+import Link from "next/link"
+import { type FormEvent, useCallback, useEffect, useId, useState } from "react"
+import { toast } from "sonner"
+import { ConfirmDialog } from "@/components/confirm-dialog"
+import { EmptyState } from "@/components/empty-state"
+import { LoadFailure, LoadingBlock } from "@/components/load-state"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
+import { Badge } from "@/components/reui/badge"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { VacancyStatusBadge } from "@/features/process/vacancy-status-badge"
+import { ApiError, api } from "@/lib/api"
+import { useLoad } from "@/lib/use-load"
 import {
   type CompanyFormValues,
   companyToFormValues,
   EMPTY_COMPANY_FORM,
   toUpdateCompanyPayload,
-} from "./company-form";
+} from "./company-form"
 
 /** Detalle de empresa: edición, archivado/restauración con confirmación, vacantes y contactos (#110 REQ-006). */
 export function CompanyDetailPage({ id }: { id: string }) {
-  const fetcher = useCallback(() => api.companies.get(id), [id]);
-  const { load, reload, update } = useLoad(fetcher);
-  const [values, setValues] = useState<CompanyFormValues>(EMPTY_COMPANY_FORM);
-  const [saving, setSaving] = useState(false);
-  const [archiving, setArchiving] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [conflictId, setConflictId] = useState<string | null>(null);
+  const fetcher = useCallback(() => api.companies.get(id), [id])
+  const { load, reload, update } = useLoad(fetcher)
+  const [values, setValues] = useState<CompanyFormValues>(EMPTY_COMPANY_FORM)
+  const [saving, setSaving] = useState(false)
+  const [archiving, setArchiving] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [conflictId, setConflictId] = useState<string | null>(null)
 
-  const nameId = useId();
-  const sectorId = useId();
-  const locationId = useId();
-  const websiteId = useId();
-  const notesId = useId();
+  const nameId = useId()
+  const sectorId = useId()
+  const locationId = useId()
+  const websiteId = useId()
+  const notesId = useId()
 
   useEffect(() => {
     if (load.state === "ready") {
-      setValues(companyToFormValues(load.data));
-      setFormError(null);
-      setConflictId(null);
+      setValues(companyToFormValues(load.data))
+      setFormError(null)
+      setConflictId(null)
     }
-  }, [load]);
+  }, [load])
 
   if (load.state === "loading") {
     return (
@@ -67,7 +67,7 @@ export function CompanyDetailPage({ id }: { id: string }) {
         <LoadingBlock label="Cargando empresa…" className="h-24" />
         <LoadingBlock className="h-64" />
       </div>
-    );
+    )
   }
 
   if (load.state === "error") {
@@ -80,59 +80,59 @@ export function CompanyDetailPage({ id }: { id: string }) {
           onRetry={() => void reload()}
         />
       </div>
-    );
+    )
   }
 
-  const company = load.data;
-  const isArchived = company.archivedAt !== null;
+  const company = load.data
+  const isArchived = company.archivedAt !== null
 
   function updateField<K extends keyof CompanyFormValues>(field: K, value: string) {
-    setValues((prev) => ({ ...prev, [field]: value }));
-    setFormError(null);
-    setConflictId(null);
+    setValues((prev) => ({ ...prev, [field]: value }))
+    setFormError(null)
+    setConflictId(null)
   }
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (saving) return;
-    const payload = toUpdateCompanyPayload(values);
+    event.preventDefault()
+    if (saving) return
+    const payload = toUpdateCompanyPayload(values)
     if (!payload.name) {
-      setFormError("El nombre de la empresa es obligatorio.");
-      return;
+      setFormError("El nombre de la empresa es obligatorio.")
+      return
     }
 
-    setSaving(true);
-    setFormError(null);
-    setConflictId(null);
+    setSaving(true)
+    setFormError(null)
+    setConflictId(null)
     try {
-      const saved = await api.companies.update(company.id, payload);
-      update((prev) => ({ ...prev, ...saved }));
-      toast.success("Cambios guardados");
+      const saved = await api.companies.update(company.id, payload)
+      update((prev) => ({ ...prev, ...saved }))
+      toast.success("Cambios guardados")
     } catch (err) {
       if (err instanceof ApiError && err.status === 409 && err.existingId) {
-        setFormError(err.message);
-        setConflictId(err.existingId);
+        setFormError(err.message)
+        setConflictId(err.existingId)
       } else {
-        setFormError(err instanceof Error ? err.message : "No se pudieron guardar los cambios.");
+        setFormError(err instanceof Error ? err.message : "No se pudieron guardar los cambios.")
       }
     } finally {
-      setSaving(false);
+      setSaving(false)
     }
   }
 
   async function handleToggleArchive() {
-    if (archiving) return;
-    setArchiving(true);
+    if (archiving) return
+    setArchiving(true)
     try {
       const updated = isArchived
         ? await api.companies.unarchive(company.id)
-        : await api.companies.archive(company.id);
-      update((prev) => ({ ...prev, ...updated }));
-      toast.success(isArchived ? "Empresa restaurada" : "Empresa archivada");
+        : await api.companies.archive(company.id)
+      update((prev) => ({ ...prev, ...updated }))
+      toast.success(isArchived ? "Empresa restaurada" : "Empresa archivada")
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "No se pudo actualizar el estado.");
+      toast.error(err instanceof Error ? err.message : "No se pudo actualizar el estado.")
     } finally {
-      setArchiving(false);
+      setArchiving(false)
     }
   }
 
@@ -261,7 +261,7 @@ export function CompanyDetailPage({ id }: { id: string }) {
       <CompanyVacanciesSection vacancies={company.vacancies} />
       <CompanyContactsSection contacts={company.contacts} />
     </div>
-  );
+  )
 }
 
 function CompanyVacanciesSection({ vacancies }: { vacancies: CompanyDetail["vacancies"] }) {
@@ -303,7 +303,7 @@ function CompanyVacanciesSection({ vacancies }: { vacancies: CompanyDetail["vaca
         </ul>
       )}
     </section>
-  );
+  )
 }
 
 function CompanyContactsSection({ contacts }: { contacts: CompanyDetail["contacts"] }) {
@@ -358,7 +358,7 @@ function CompanyContactsSection({ contacts }: { contacts: CompanyDetail["contact
         </ul>
       )}
     </section>
-  );
+  )
 }
 
 function BackLink() {
@@ -369,5 +369,5 @@ function BackLink() {
     >
       <ArrowLeft aria-hidden="true" /> Empresas
     </Link>
-  );
+  )
 }

@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
-import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
+import type { ReactNode } from "react"
+import { Label } from "@/components/ui/label"
+import { NativeSelect } from "@/components/ui/native-select"
 
 /** Lista desplegable nativa con su etiqueta: accesible y con el teclado del sistema en móvil. */
 export function SelectField({
@@ -10,11 +10,11 @@ export function SelectField({
   onChange,
   children,
 }: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  children: ReactNode;
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+  children: ReactNode
 }) {
   return (
     <div className="flex flex-col gap-1" data-id="select-field">
@@ -28,5 +28,5 @@ export function SelectField({
         {children}
       </NativeSelect>
     </div>
-  );
+  )
 }

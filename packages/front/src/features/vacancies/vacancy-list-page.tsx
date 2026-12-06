@@ -4,22 +4,22 @@ import {
   type VacancyArchivedFilter,
   type VacancySort,
   type VacancyStatus,
-} from "@apply/shared";
-import { Briefcase, FileText, Plus, Search } from "lucide-react";
-import Link from "next/link";
-import { useCallback, useState } from "react";
-import { EmptyState } from "@/components/empty-state";
-import { LoadFailure, LoadingBlock } from "@/components/load-state";
-import { Badge } from "@/components/reui/badge";
-import { buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { NativeSelectOption } from "@/components/ui/native-select";
-import { SelectField } from "@/features/applications/select-field";
-import { STATUS_LABEL } from "@/features/process/process-labels";
-import { VacancyStatusBadge } from "@/features/process/vacancy-status-badge";
-import { api } from "@/lib/api";
-import { useLoad } from "@/lib/use-load";
-import { matchesSearch, matchesStatus, toVacancyRows, type VacancyRow } from "./vacancy-rows";
+} from "@apply/shared"
+import { Briefcase, FileText, Plus, Search } from "lucide-react"
+import Link from "next/link"
+import { useCallback, useState } from "react"
+import { EmptyState } from "@/components/empty-state"
+import { LoadFailure, LoadingBlock } from "@/components/load-state"
+import { Badge } from "@/components/reui/badge"
+import { buttonVariants } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { NativeSelectOption } from "@/components/ui/native-select"
+import { SelectField } from "@/features/applications/select-field"
+import { STATUS_LABEL } from "@/features/process/process-labels"
+import { VacancyStatusBadge } from "@/features/process/vacancy-status-badge"
+import { api } from "@/lib/api"
+import { useLoad } from "@/lib/use-load"
+import { matchesSearch, matchesStatus, toVacancyRows, type VacancyRow } from "./vacancy-rows"
 
 const SORT_LABEL: Record<VacancySort, string> = {
   recent: "Más recientes",
@@ -27,27 +27,27 @@ const SORT_LABEL: Record<VacancySort, string> = {
   company: "Empresa (A-Z)",
   title: "Título (A-Z)",
   status: "Estado",
-};
+}
 
 const NEW_VACANCY = (
   <Link href="/vacancies/new" className={buttonVariants()}>
     <Plus /> Nueva vacante
   </Link>
-);
+)
 
 /** Todas las vacantes ingresadas, con filtros de archivado/estado, ordenamiento y sus CVs. */
 export function VacancyListPage() {
-  const [archived, setArchived] = useState<VacancyArchivedFilter>("active");
-  const [sort, setSort] = useState<VacancySort>("recent");
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<VacancyStatus | "">("");
+  const [archived, setArchived] = useState<VacancyArchivedFilter>("active")
+  const [sort, setSort] = useState<VacancySort>("recent")
+  const [query, setQuery] = useState("")
+  const [status, setStatus] = useState<VacancyStatus | "">("")
 
   const fetcher = useCallback(async () => {
-    const queryParams = archived === "active" && sort === "recent" ? undefined : { archived, sort };
-    const [vacancies, cvs] = await Promise.all([api.vacancies.list(queryParams), api.cvs.list()]);
-    return toVacancyRows(vacancies, cvs);
-  }, [archived, sort]);
-  const { load, reload } = useLoad(fetcher);
+    const queryParams = archived === "active" && sort === "recent" ? undefined : { archived, sort }
+    const [vacancies, cvs] = await Promise.all([api.vacancies.list(queryParams), api.cvs.list()])
+    return toVacancyRows(vacancies, cvs)
+  }, [archived, sort])
+  const { load, reload } = useLoad(fetcher)
 
   return (
     <div className="flex flex-col gap-6" data-id="vacancy-list">
@@ -118,7 +118,7 @@ export function VacancyListPage() {
           />
         ))}
     </div>
-  );
+  )
 }
 
 function VacancyGrid({
@@ -128,14 +128,14 @@ function VacancyGrid({
   status,
   onStatus,
 }: {
-  rows: VacancyRow[];
-  query: string;
-  onQuery: (q: string) => void;
-  status: VacancyStatus | "";
-  onStatus: (status: VacancyStatus | "") => void;
+  rows: VacancyRow[]
+  query: string
+  onQuery: (q: string) => void
+  status: VacancyStatus | ""
+  onStatus: (status: VacancyStatus | "") => void
 }) {
-  const visible = rows.filter((r) => matchesSearch(r, query) && matchesStatus(r, status));
-  const count = (s: VacancyStatus) => rows.filter((r) => r.vacancy.status === s).length;
+  const visible = rows.filter((r) => matchesSearch(r, query) && matchesStatus(r, status))
+  const count = (s: VacancyStatus) => rows.filter((r) => r.vacancy.status === s).length
   return (
     <>
       <div className="flex flex-wrap items-end gap-3" data-id="vacancy-list__filters">
@@ -176,7 +176,7 @@ function VacancyGrid({
         </ul>
       )}
     </>
-  );
+  )
 }
 
 function VacancyCard({ row: { vacancy, cvCount } }: { row: VacancyRow }) {
@@ -211,5 +211,5 @@ function VacancyCard({ row: { vacancy, cvCount } }: { row: VacancyRow }) {
         </div>
       </Link>
     </li>
-  );
+  )
 }

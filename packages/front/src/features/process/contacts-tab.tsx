@@ -1,15 +1,14 @@
-import { LoadFailure, LoadingBlock } from "@/components/load-state";
-import { Card, CardContent } from "@/components/ui/card";
-import { ContactsPanel } from "@/features/applications/contacts-panel";
-import { useVacancyProcess } from "./use-vacancy-process";
+import { LoadFailure, LoadingBlock } from "@/components/load-state"
+import { Card, CardContent } from "@/components/ui/card"
+import { ContactsPanel } from "@/features/applications/contacts-panel"
+import { useVacancyProcess } from "./use-vacancy-process"
 
 /** Tab «Contactos» de la vacante (#92): las personas del proceso, aparte de su historial. */
 export function ContactsTab({ vacancyId }: { vacancyId: string }) {
-  const { load, reload, addContact, updateContact, markProcessStart } =
-    useVacancyProcess(vacancyId);
+  const { load, reload, addContact, updateContact, markProcessStart } = useVacancyProcess(vacancyId)
 
   if (load.state === "loading")
-    return <LoadingBlock label="Cargando los contactos…" className="h-40" />;
+    return <LoadingBlock label="Cargando los contactos…" className="h-40" />
   if (load.state === "error") {
     return (
       <LoadFailure
@@ -17,7 +16,7 @@ export function ContactsTab({ vacancyId }: { vacancyId: string }) {
         message={load.message}
         onRetry={() => void reload()}
       />
-    );
+    )
   }
 
   return (
@@ -31,5 +30,5 @@ export function ContactsTab({ vacancyId }: { vacancyId: string }) {
         />
       </CardContent>
     </Card>
-  );
+  )
 }

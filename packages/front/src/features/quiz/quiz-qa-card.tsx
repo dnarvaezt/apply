@@ -1,10 +1,10 @@
-import type { QuizEntry, QuizPageMeta, QuizSessionStatus } from "@apply/shared";
-import { Check, CircleHelp, Copy } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
-import { EmptyState } from "@/components/empty-state";
-import { Badge } from "@/components/reui/badge";
-import { Button } from "@/components/ui/button";
+import type { QuizEntry, QuizPageMeta, QuizSessionStatus } from "@apply/shared"
+import { Check, CircleHelp, Copy } from "lucide-react"
+import { useState } from "react"
+import { toast } from "sonner"
+import { EmptyState } from "@/components/empty-state"
+import { Badge } from "@/components/reui/badge"
+import { Button } from "@/components/ui/button"
 import {
   Card,
   CardAction,
@@ -12,20 +12,20 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+} from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 
 export interface QuizQaCardProps {
-  status: QuizSessionStatus;
-  targetUrl: string | null;
-  page: QuizPageMeta | null;
-  entry: QuizEntry | null;
+  status: QuizSessionStatus
+  targetUrl: string | null
+  page: QuizPageMeta | null
+  entry: QuizEntry | null
 }
 
 export function QuizQaCard({ status, targetUrl, page, entry }: QuizQaCardProps) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState(false)
 
-  const isLoading = (status === "connecting" || status === "analyzing") && !entry;
+  const isLoading = (status === "connecting" || status === "analyzing") && !entry
 
   if (isLoading) {
     return (
@@ -51,7 +51,7 @@ export function QuizQaCard({ status, targetUrl, page, entry }: QuizQaCardProps) 
           </span>
         </CardContent>
       </Card>
-    );
+    )
   }
 
   if (!entry) {
@@ -62,21 +62,21 @@ export function QuizQaCard({ status, targetUrl, page, entry }: QuizQaCardProps) 
           abrirá automáticamente y recibirás cada pregunta y respuesta aquí en vivo.
         </EmptyState>
       </div>
-    );
+    )
   }
 
-  const sourceLabel = entry.hasImage ? `${entry.source}+imagen` : entry.source;
+  const sourceLabel = entry.hasImage ? `${entry.source}+imagen` : entry.source
 
   const copyAnswer = async () => {
     try {
-      await navigator.clipboard.writeText(entry.answer);
-      setCopied(true);
-      toast.success("Respuesta copiada al portapapeles");
-      setTimeout(() => setCopied(false), 1800);
+      await navigator.clipboard.writeText(entry.answer)
+      setCopied(true)
+      toast.success("Respuesta copiada al portapapeles")
+      setTimeout(() => setCopied(false), 1800)
     } catch {
-      toast.error("No se pudo copiar la respuesta");
+      toast.error("No se pudo copiar la respuesta")
     }
-  };
+  }
 
   return (
     <Card aria-live="polite" data-id="quiz-qa-card">
@@ -137,5 +137,5 @@ export function QuizQaCard({ status, targetUrl, page, entry }: QuizQaCardProps) 
         </div>
       </CardContent>
     </Card>
-  );
+  )
 }

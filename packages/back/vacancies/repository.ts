@@ -1,15 +1,15 @@
-import type { Vacancy, VacancyModality } from "@apply/shared";
-import { and, asc, desc, eq, isNotNull, isNull, ne, type SQL, sql } from "drizzle-orm";
-import { companies, cvs, matchReports, platforms, vacancies } from "#db";
-import { type UpsertCompanyOptions, upsertCompany } from "../companies/repository.ts";
-import type { Db, Executor } from "../db.ts";
-import { formatId, parseId } from "../ids.ts";
-import { isPgUniqueViolation } from "../pg-errors.ts";
-import { resolveDefaultProfileId } from "../profiles/repository.ts";
-import { DEFAULT_VACANCY_LIST_FILTER, type VacancyListFilter } from "./list-query.ts";
-import type { VacancyChanges } from "./manual-fields.ts";
-import { resolvePostedAt } from "./posted-at.ts";
-import { vacancySource } from "./source.ts";
+import type { Vacancy, VacancyModality } from "@apply/shared"
+import { and, asc, desc, eq, isNotNull, isNull, ne, type SQL, sql } from "drizzle-orm"
+import { companies, cvs, matchReports, platforms, vacancies } from "#db"
+import { type UpsertCompanyOptions, upsertCompany } from "../companies/repository.ts"
+import type { Db, Executor } from "../db.ts"
+import { formatId, parseId } from "../ids.ts"
+import { isPgUniqueViolation } from "../pg-errors.ts"
+import { resolveDefaultProfileId } from "../profiles/repository.ts"
+import { DEFAULT_VACANCY_LIST_FILTER, type VacancyListFilter } from "./list-query.ts"
+import type { VacancyChanges } from "./manual-fields.ts"
+import { resolvePostedAt } from "./posted-at.ts"
+import { vacancySource } from "./source.ts"
 
 /** `fromImage` y `manual` solo deciden la columna `source`: no forman parte del contrato `Vacancy`. */
 export type NewVacancy = Omit<
@@ -23,36 +23,36 @@ export type NewVacancy = Omit<
   | "salary"
   | "modality"
 > & {
-  manual?: boolean;
-  fromImage?: boolean;
-  salary?: string | null;
-  modality?: VacancyModality | null;
-};
+  manual?: boolean
+  fromImage?: boolean
+  salary?: string | null
+  modality?: VacancyModality | null
+}
 
-const SOURCE_URL_UNIQUE_CONSTRAINT = "vacancies_profile_source_url_uq";
+const SOURCE_URL_UNIQUE_CONSTRAINT = "vacancies_profile_source_url_uq"
 
 /** Colisión de `sourceUrl` con otra vacante activa del mismo perfil (`vacancies_profile_source_url_uq`). */
 export class VacancyUrlConflictError extends Error {
-  readonly existingVacancyId: string;
+  readonly existingVacancyId: string
   constructor(existingVacancyId: string) {
-    super("Ya hay una vacante activa con la misma URL en este perfil");
-    this.name = "VacancyUrlConflictError";
-    this.existingVacancyId = existingVacancyId;
+    super("Ya hay una vacante activa con la misma URL en este perfil")
+    this.name = "VacancyUrlConflictError"
+    this.existingVacancyId = existingVacancyId
   }
 }
 
 export type VacancyUnarchiveResult =
   | { status: "ok"; vacancy: Vacancy }
   | { status: "not_found" }
-  | { status: "conflict"; existingVacancyId: string };
+  | { status: "conflict"; existingVacancyId: string }
 
 const ARCHIVED_CONDITION: Record<VacancyListFilter["archived"], SQL | undefined> = {
   active: isNull(vacancies.archivedAt),
   archived: isNotNull(vacancies.archivedAt),
   all: undefined,
-};
+}
 
-const NEWEST_FIRST = [desc(vacancies.createdAt), desc(vacancies.id)];
+const NEWEST_FIRST = [desc(vacancies.createdAt), desc(vacancies.id)]
 
 /** `status` es un enum de Postgres declarado en el orden del flujo: ordenarlo sigue el proceso. */
 const ORDER_BY: Record<VacancyListFilter["sort"], SQL[]> = {
@@ -61,7 +61,7 @@ const ORDER_BY: Record<VacancyListFilter["sort"], SQL[]> = {
   company: [sql`lower(${companies.name}) ASC NULLS LAST`, ...NEWEST_FIRST],
   title: [sql`lower(${vacancies.title}) ASC`, ...NEWEST_FIRST],
   status: [asc(vacancies.status), ...NEWEST_FIRST],
-};
+}
 
 const columns = {
   id: vacancies.id,
@@ -90,11 +90,11 @@ const columns = {
   status: vacancies.status,
   discardReason: vacancies.discardReason,
   archivedAt: vacancies.archivedAt,
-};
+}
 
 type Row = {
-  [K in keyof typeof columns]: (typeof columns)[K]["_"]["data"] | null;
-};
+  [K in keyof typeof columns]: (typeof columns)[K]["_"]["data"] | null
+}
 
 function toVacancy(row: Row): Vacancy {
   return {
@@ -124,7 +124,7 @@ function toVacancy(row: Row): Vacancy {
     status: row.status as Vacancy["status"],
     discardReason: row.discardReason,
     archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
-  };
+  }
 }
 
 async function toRow(
@@ -137,9 +137,9 @@ async function toRow(
   const [platform] = await tx
     .select({ id: platforms.id })
     .from(platforms)
-    .where(eq(platforms.slug, input.platform));
+    .where(eq(platforms.slug, input.platform))
   if (!platform) {
-    throw new Error(`Falta la plataforma '${input.platform}'; corre \`npm run db:migrate\``);
+    throw new Error(`Falta la plataforma '${input.platform}'; corre \`npm run db:migrate\``)
   }
   return {
     profileId,
@@ -165,7 +165,7 @@ async function toRow(
     postedAt: input.postedAt ? new Date(input.postedAt) : null,
     postedAtPrecision: input.postedAtPrecision,
     createdAt,
-  };
+  }
 }
 
 export function createVacanciesRepository(db: Db) {
@@ -174,15 +174,15 @@ export function createVacanciesRepository(db: Db) {
       .select(columns)
       .from(vacancies)
       .leftJoin(companies, eq(vacancies.companyId, companies.id))
-      .leftJoin(platforms, eq(vacancies.platformId, platforms.id));
+      .leftJoin(platforms, eq(vacancies.platformId, platforms.id))
 
   async function get(id: string, profileId: number): Promise<Vacancy | null> {
-    const numeric = parseId(id);
-    if (numeric === null) return null;
+    const numeric = parseId(id)
+    if (numeric === null) return null
     const [row] = await select().where(
       and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)),
-    );
-    return row ? toVacancy(row) : null;
+    )
+    return row ? toVacancy(row) : null
   }
 
   /** Vacante activa del perfil con la misma `sourceUrl`, opcionalmente excluyendo `excludeId`. */
@@ -195,14 +195,14 @@ export function createVacanciesRepository(db: Db) {
       eq(vacancies.profileId, profileId),
       eq(vacancies.sourceUrl, sourceUrl),
       isNull(vacancies.archivedAt),
-    ];
-    if (excludeId !== undefined) conditions.push(ne(vacancies.id, excludeId));
+    ]
+    if (excludeId !== undefined) conditions.push(ne(vacancies.id, excludeId))
     const [existing] = await db
       .select({ id: vacancies.id })
       .from(vacancies)
       .where(and(...conditions))
-      .limit(1);
-    return existing?.id ?? null;
+      .limit(1)
+    return existing?.id ?? null
   }
 
   /** Vacante activa del perfil, distinta de `id`, que comparte la URL de `id`. */
@@ -210,9 +210,9 @@ export function createVacanciesRepository(db: Db) {
     const [archived] = await db
       .select({ sourceUrl: vacancies.sourceUrl })
       .from(vacancies)
-      .where(and(eq(vacancies.id, id), eq(vacancies.profileId, profileId)));
-    if (!archived?.sourceUrl) return null;
-    return findActiveByUrl(archived.sourceUrl, profileId, id);
+      .where(and(eq(vacancies.id, id), eq(vacancies.profileId, profileId)))
+    if (!archived?.sourceUrl) return null
+    return findActiveByUrl(archived.sourceUrl, profileId, id)
   }
 
   return {
@@ -223,36 +223,36 @@ export function createVacanciesRepository(db: Db) {
       profileId: number,
       filter: VacancyListFilter = DEFAULT_VACANCY_LIST_FILTER,
     ): Promise<Vacancy[]> {
-      const conditions = [eq(vacancies.profileId, profileId), ARCHIVED_CONDITION[filter.archived]];
-      if (filter.companyId !== null) conditions.push(eq(vacancies.companyId, filter.companyId));
+      const conditions = [eq(vacancies.profileId, profileId), ARCHIVED_CONDITION[filter.archived]]
+      if (filter.companyId !== null) conditions.push(eq(vacancies.companyId, filter.companyId))
       const rows = await select()
         .where(and(...conditions))
-        .orderBy(...ORDER_BY[filter.sort]);
-      return rows.map(toVacancy);
+        .orderBy(...ORDER_BY[filter.sort])
+      return rows.map(toVacancy)
     },
 
     /** `createdAt` es también la referencia de las fechas relativas (REQ-002). */
     async create(input: NewVacancy, profileId: number, createdAt = new Date()): Promise<Vacancy> {
-      let id: number;
+      let id: number
       try {
         id = await db.transaction(async (tx) => {
           const [row] = await tx
             .insert(vacancies)
             .values(await toRow(tx, input, profileId, createdAt))
-            .returning({ id: vacancies.id });
-          if (!row) throw new Error("No se pudo guardar la vacante");
-          return row.id;
-        });
+            .returning({ id: vacancies.id })
+          if (!row) throw new Error("No se pudo guardar la vacante")
+          return row.id
+        })
       } catch (err) {
         if (input.sourceUrl && isPgUniqueViolation(err, SOURCE_URL_UNIQUE_CONSTRAINT)) {
-          const existingId = await findActiveByUrl(input.sourceUrl, profileId);
-          if (existingId !== null) throw new VacancyUrlConflictError(formatId(existingId));
+          const existingId = await findActiveByUrl(input.sourceUrl, profileId)
+          if (existingId !== null) throw new VacancyUrlConflictError(formatId(existingId))
         }
-        throw err;
+        throw err
       }
-      const created = await get(formatId(id), profileId);
-      if (!created) throw new Error("No se pudo leer la vacante guardada");
-      return created;
+      const created = await get(formatId(id), profileId)
+      if (!created) throw new Error("No se pudo leer la vacante guardada")
+      return created
     },
 
     /**
@@ -267,7 +267,7 @@ export function createVacanciesRepository(db: Db) {
     ): Promise<"imported" | "skipped"> {
       try {
         return await db.transaction(async (tx) => {
-          const resolvedProfileId = profileId ?? (await resolveDefaultProfileId(tx));
+          const resolvedProfileId = profileId ?? (await resolveDefaultProfileId(tx))
           const rows = await tx
             .insert(vacancies)
             .values({
@@ -275,12 +275,12 @@ export function createVacanciesRepository(db: Db) {
               legacyId,
             })
             .onConflictDoNothing({ target: vacancies.legacyId })
-            .returning({ id: vacancies.id });
-          return rows.length > 0 ? "imported" : "skipped";
-        });
+            .returning({ id: vacancies.id })
+          return rows.length > 0 ? "imported" : "skipped"
+        })
       } catch (err) {
-        if (isPgUniqueViolation(err, SOURCE_URL_UNIQUE_CONSTRAINT)) return "skipped";
-        throw err;
+        if (isPgUniqueViolation(err, SOURCE_URL_UNIQUE_CONSTRAINT)) return "skipped"
+        throw err
       }
     },
 
@@ -289,40 +289,39 @@ export function createVacanciesRepository(db: Db) {
      * `null` si la vacante no existe en el perfil. Lanza `VacancyUrlConflictError` ante `23505`.
      */
     async update(id: string, fields: VacancyChanges, profileId: number): Promise<Vacancy | null> {
-      const numeric = parseId(id);
-      if (numeric === null) return null;
-      const { postedAt, company, ...rest } = fields;
-      let owned = false;
+      const numeric = parseId(id)
+      if (numeric === null) return null
+      const { postedAt, company, ...rest } = fields
+      let owned = false
       try {
         owned = await db.transaction(async (tx) => {
           const [existing] = await tx
             .select({ id: vacancies.id })
             .from(vacancies)
-            .where(and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)));
-          if (!existing) return false;
-          const changes: Partial<typeof vacancies.$inferInsert> = { ...rest };
-          if (company !== undefined)
-            changes.companyId = await upsertCompany(tx, company, profileId);
+            .where(and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)))
+          if (!existing) return false
+          const changes: Partial<typeof vacancies.$inferInsert> = { ...rest }
+          if (company !== undefined) changes.companyId = await upsertCompany(tx, company, profileId)
           if (postedAt !== undefined) {
-            const resolved = resolvePostedAt({ manual: postedAt }, new Date());
-            changes.postedAt = resolved.postedAt;
-            changes.postedAtPrecision = resolved.precision;
+            const resolved = resolvePostedAt({ manual: postedAt }, new Date())
+            changes.postedAt = resolved.postedAt
+            changes.postedAtPrecision = resolved.precision
           }
-          if (Object.keys(changes).length === 0) return true;
+          if (Object.keys(changes).length === 0) return true
           await tx
             .update(vacancies)
             .set(changes)
-            .where(and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)));
-          return true;
-        });
+            .where(and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)))
+          return true
+        })
       } catch (err) {
         if (fields.sourceUrl && isPgUniqueViolation(err, SOURCE_URL_UNIQUE_CONSTRAINT)) {
-          const existingId = await findActiveByUrl(fields.sourceUrl, profileId, numeric);
-          if (existingId !== null) throw new VacancyUrlConflictError(formatId(existingId));
+          const existingId = await findActiveByUrl(fields.sourceUrl, profileId, numeric)
+          if (existingId !== null) throw new VacancyUrlConflictError(formatId(existingId))
         }
-        throw err;
+        throw err
       }
-      return owned ? get(id, profileId) : null;
+      return owned ? get(id, profileId) : null
     },
 
     /**
@@ -331,21 +330,21 @@ export function createVacanciesRepository(db: Db) {
      * eliminó una vacante perteneciente al perfil.
      */
     async remove(id: string, profileId: number): Promise<boolean> {
-      const numeric = parseId(id);
-      if (numeric === null) return false;
+      const numeric = parseId(id)
+      if (numeric === null) return false
       return db.transaction(async (tx) => {
         const [owned] = await tx
           .select({ id: vacancies.id })
           .from(vacancies)
-          .where(and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)));
-        if (!owned) return false;
-        await tx.delete(matchReports).where(eq(matchReports.vacancyId, numeric));
-        await tx.update(cvs).set({ vacancyId: null }).where(eq(cvs.vacancyId, numeric));
+          .where(and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)))
+        if (!owned) return false
+        await tx.delete(matchReports).where(eq(matchReports.vacancyId, numeric))
+        await tx.update(cvs).set({ vacancyId: null }).where(eq(cvs.vacancyId, numeric))
         await tx
           .delete(vacancies)
-          .where(and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)));
-        return true;
-      });
+          .where(and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)))
+        return true
+      })
     },
 
     /**
@@ -353,14 +352,14 @@ export function createVacanciesRepository(db: Db) {
      * Idempotente: `COALESCE` conserva la primera fecha. `null` si no pertenece al perfil.
      */
     async archive(id: string, profileId: number): Promise<Vacancy | null> {
-      const numeric = parseId(id);
-      if (numeric === null) return null;
+      const numeric = parseId(id)
+      if (numeric === null) return null
       const [updated] = await db
         .update(vacancies)
         .set({ archivedAt: sql`COALESCE(${vacancies.archivedAt}, NOW())` })
         .where(and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)))
-        .returning({ id: vacancies.id });
-      return updated ? get(id, profileId) : null;
+        .returning({ id: vacancies.id })
+      return updated ? get(id, profileId) : null
     },
 
     /**
@@ -369,25 +368,25 @@ export function createVacanciesRepository(db: Db) {
      * vacante existente no corre sobre una transacción abortada.
      */
     async unarchive(id: string, profileId: number): Promise<VacancyUnarchiveResult> {
-      const numeric = parseId(id);
-      if (numeric === null) return { status: "not_found" };
+      const numeric = parseId(id)
+      if (numeric === null) return { status: "not_found" }
       try {
         const [updated] = await db
           .update(vacancies)
           .set({ archivedAt: null })
           .where(and(eq(vacancies.id, numeric), eq(vacancies.profileId, profileId)))
-          .returning({ id: vacancies.id });
-        if (!updated) return { status: "not_found" };
+          .returning({ id: vacancies.id })
+        if (!updated) return { status: "not_found" }
       } catch (err) {
-        if (!isPgUniqueViolation(err, SOURCE_URL_UNIQUE_CONSTRAINT)) throw err;
-        const existingId = await findActiveWithSameUrl(numeric, profileId);
-        if (existingId === null) throw err;
-        return { status: "conflict", existingVacancyId: formatId(existingId) };
+        if (!isPgUniqueViolation(err, SOURCE_URL_UNIQUE_CONSTRAINT)) throw err
+        const existingId = await findActiveWithSameUrl(numeric, profileId)
+        if (existingId === null) throw err
+        return { status: "conflict", existingVacancyId: formatId(existingId) }
       }
-      const vacancy = await get(id, profileId);
-      return vacancy ? { status: "ok", vacancy } : { status: "not_found" };
+      const vacancy = await get(id, profileId)
+      return vacancy ? { status: "ok", vacancy } : { status: "not_found" }
     },
-  };
+  }
 }
 
-export type VacanciesRepository = ReturnType<typeof createVacanciesRepository>;
+export type VacanciesRepository = ReturnType<typeof createVacanciesRepository>

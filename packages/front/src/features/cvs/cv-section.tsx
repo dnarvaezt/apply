@@ -1,12 +1,12 @@
-import type { CvDoc, CvMeta, MatchReport } from "@apply/shared";
-import { FileText, Sparkles, X } from "lucide-react";
-import { useState } from "react";
-import { EmptyState } from "@/components/empty-state";
-import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CvEditor } from "./cv-editor";
-import { CvEmailMessage } from "./cv-email-message";
-import { CvGenerator } from "./cv-generator";
+import type { CvDoc, CvMeta, MatchReport } from "@apply/shared"
+import { FileText, Sparkles, X } from "lucide-react"
+import { useState } from "react"
+import { EmptyState } from "@/components/empty-state"
+import { Button } from "@/components/ui/button"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { CvEditor } from "./cv-editor"
+import { CvEmailMessage } from "./cv-email-message"
+import { CvGenerator } from "./cv-generator"
 
 /** El único CV de la vacante (#76): generarlo, regenerarlo con IA, editarlo y redactar su correo. */
 export function CvSection({
@@ -17,20 +17,20 @@ export function CvSection({
   onSaved,
   onDeleted,
 }: {
-  vacancyId: string;
-  cv: CvMeta | null;
-  onMatch: (report: MatchReport) => void;
-  onGenerated: (cv: CvDoc) => void;
-  onSaved: (cv: CvMeta) => void;
-  onDeleted: (id: string) => void;
+  vacancyId: string
+  cv: CvMeta | null
+  onMatch: (report: MatchReport) => void
+  onGenerated: (cv: CvDoc) => void
+  onSaved: (cv: CvMeta) => void
+  onDeleted: (id: string) => void
 }) {
-  const [regenerating, setRegenerating] = useState(false);
+  const [regenerating, setRegenerating] = useState(false)
   // Regenerar elimina el CV actual y crea otro: mientras se genera, el actual ya no se muestra.
-  const [generating, setGenerating] = useState(false);
+  const [generating, setGenerating] = useState(false)
 
   function generated(doc: CvDoc) {
-    setRegenerating(false);
-    onGenerated(doc);
+    setRegenerating(false)
+    onGenerated(doc)
   }
 
   return (
@@ -73,5 +73,5 @@ export function CvSection({
         )}
       </CardContent>
     </Card>
-  );
+  )
 }

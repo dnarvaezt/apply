@@ -1,9 +1,9 @@
-"use client";
+"use client"
 
-import type { ProfileSummary } from "@apply/shared";
-import { Loader2 } from "lucide-react";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import type { ProfileSummary } from "@apply/shared"
+import { Loader2 } from "lucide-react"
+import { type FormEvent, useEffect, useId, useRef, useState } from "react"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -11,58 +11,58 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 
 export interface RenameProfileDialogProps {
-  profile: ProfileSummary | null;
-  onClose: () => void;
-  onRename: (id: string, name: string) => Promise<void>;
+  profile: ProfileSummary | null
+  onClose: () => void
+  onRename: (id: string, name: string) => Promise<void>
 }
 
 /** Diálogo para renombrar un perfil existente con validación inline y protección contra doble envío. */
 export function RenameProfileDialog({ profile, onClose, onRename }: RenameProfileDialogProps) {
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const inputId = useId();
-  const errorId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [name, setName] = useState("")
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const inputId = useId()
+  const errorId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (profile) {
-      setName(profile.name);
-      setError(null);
-      setSubmitting(false);
+      setName(profile.name)
+      setError(null)
+      setSubmitting(false)
     }
-  }, [profile]);
+  }, [profile])
 
   function handleOpenChange(open: boolean) {
-    if (submitting) return;
-    if (!open) onClose();
+    if (submitting) return
+    if (!open) onClose()
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!profile || submitting) return;
+    event.preventDefault()
+    if (!profile || submitting) return
 
-    const trimmed = name.trim();
+    const trimmed = name.trim()
     if (!trimmed) {
-      setError("El nombre del perfil es obligatorio.");
-      inputRef.current?.focus();
-      return;
+      setError("El nombre del perfil es obligatorio.")
+      inputRef.current?.focus()
+      return
     }
 
-    setSubmitting(true);
-    setError(null);
+    setSubmitting(true)
+    setError(null)
     try {
-      await onRename(profile.id, trimmed);
-      onClose();
+      await onRename(profile.id, trimmed)
+      onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo renombrar el perfil.");
+      setError(err instanceof Error ? err.message : "No se pudo renombrar el perfil.")
     } finally {
-      setSubmitting(false);
+      setSubmitting(false)
     }
   }
 
@@ -88,8 +88,8 @@ export function RenameProfileDialog({ profile, onClose, onRename }: RenameProfil
               id={inputId}
               value={name}
               onChange={(event) => {
-                setName(event.target.value);
-                if (error) setError(null);
+                setName(event.target.value)
+                if (error) setError(null)
               }}
               disabled={submitting}
               aria-invalid={error !== null ? true : undefined}
@@ -119,5 +119,5 @@ export function RenameProfileDialog({ profile, onClose, onRename }: RenameProfil
         </form>
       </DialogContent>
     </Dialog>
-  );
+  )
 }

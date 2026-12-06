@@ -1,5 +1,5 @@
-import { CompanyDetailRoute } from "@/features/companies/company-routes";
+import { CompanyDetailRoute } from "@/features/companies/company-routes"
 
 export default function Page() {
-  return <CompanyDetailRoute />;
+  return <CompanyDetailRoute />
 }

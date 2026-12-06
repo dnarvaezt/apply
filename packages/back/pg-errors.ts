@@ -1,7 +1,7 @@
-const PG_UNIQUE_VIOLATION = "23505";
+const PG_UNIQUE_VIOLATION = "23505"
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
+  return typeof value === "object" && value !== null
 }
 
 /**
@@ -10,16 +10,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * (postgres.js) o `constraint`.
  */
 export function isPgUniqueViolation(err: unknown, constraint?: string): boolean {
-  const seen = new Set<object>();
-  let current: unknown = err;
+  const seen = new Set<object>()
+  let current: unknown = err
   while (isRecord(current) && !seen.has(current)) {
-    seen.add(current);
+    seen.add(current)
     if (current.code === PG_UNIQUE_VIOLATION) {
-      if (constraint === undefined) return true;
-      const name = current.constraint_name ?? current.constraint;
-      return name === constraint;
+      if (constraint === undefined) return true
+      const name = current.constraint_name ?? current.constraint
+      return name === constraint
     }
-    current = current.cause;
+    current = current.cause
   }
-  return false;
+  return false
 }

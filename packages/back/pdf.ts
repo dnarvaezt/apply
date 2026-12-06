@@ -1,20 +1,20 @@
-import { readFile } from "node:fs/promises";
-import { marked } from "marked";
-import puppeteer, { type Browser } from "puppeteer-core";
-import { findChromePath } from "./chrome.ts";
-import { CV_THEME_CSS } from "./paths.ts";
+import { readFile } from "node:fs/promises"
+import { marked } from "marked"
+import puppeteer, { type Browser } from "puppeteer-core"
+import { findChromePath } from "./chrome.ts"
+import { CV_THEME_CSS } from "./paths.ts"
 
-let browser: Promise<Browser> | null = null;
+let browser: Promise<Browser> | null = null
 
 function getBrowser(): Promise<Browser> {
-  const executablePath = findChromePath();
-  browser ??= puppeteer.launch({ executablePath, headless: true, args: ["--no-sandbox"] });
-  return browser;
+  const executablePath = findChromePath()
+  browser ??= puppeteer.launch({ executablePath, headless: true, args: ["--no-sandbox"] })
+  return browser
 }
 
 export async function renderCvHtml(markdown: string, title: string): Promise<string> {
-  const css = await readFile(CV_THEME_CSS, "utf8");
-  const body = await marked.parse(markdown, { gfm: true });
+  const css = await readFile(CV_THEME_CSS, "utf8")
+  const body = await marked.parse(markdown, { gfm: true })
   return `<!doctype html>
 <html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
 <style>
@@ -22,27 +22,27 @@ export async function renderCvHtml(markdown: string, title: string): Promise<str
 html, body { margin: 0; padding: 0; background: #fff; }
 ${css}
 </style></head>
-<body><article class="cv">${body}</article></body></html>`;
+<body><article class="cv">${body}</article></body></html>`
 }
 
 export async function markdownToPdf(markdown: string, title: string): Promise<Uint8Array> {
-  const html = await renderCvHtml(markdown, title);
-  const page = await (await getBrowser()).newPage();
+  const html = await renderCvHtml(markdown, title)
+  const page = await (await getBrowser()).newPage()
   try {
-    await page.setContent(html, { waitUntil: "load" });
-    return await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });
+    await page.setContent(html, { waitUntil: "load" })
+    return await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true })
   } finally {
-    await page.close();
+    await page.close()
   }
 }
 
 export async function closeBrowser(): Promise<void> {
-  if (browser) await (await browser).close();
+  if (browser) await (await browser).close()
 }
 
 function escapeHtml(s: string): string {
   return s.replace(
     /[&<>"]/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c,
-  );
+  )
 }

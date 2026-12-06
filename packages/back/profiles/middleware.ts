@@ -1,22 +1,22 @@
-import type { Hono, MiddlewareHandler } from "hono";
-import { getCookie } from "hono/cookie";
-import { parseId } from "../ids.ts";
-import type { ProfilesRepository } from "./repository.ts";
+import type { Hono, MiddlewareHandler } from "hono"
+import { getCookie } from "hono/cookie"
+import { parseId } from "../ids.ts"
+import type { ProfilesRepository } from "./repository.ts"
 
-export const PROFILE_HEADER = "X-Profile-Id";
-export const PROFILE_COOKIE = "apply_profile_id";
+export const PROFILE_HEADER = "X-Profile-Id"
+export const PROFILE_COOKIE = "apply_profile_id"
 
 export interface ProfileVariables {
-  profileId: number;
+  profileId: number
 }
 
 export type ProfileEnv = {
-  Variables: ProfileVariables;
-};
+  Variables: ProfileVariables
+}
 
 declare module "hono" {
   interface ContextVariableMap {
-    profileId: number;
+    profileId: number
   }
 }
 
@@ -35,7 +35,7 @@ export const SCOPED_PROFILE_PATHS = [
   "/contacts/*",
   "/metrics/*",
   "/email-drafts/*",
-] as const;
+] as const
 
 /**
  * Resuelve el perfil activo en rutas scoped:
@@ -48,38 +48,38 @@ export const SCOPED_PROFILE_PATHS = [
  */
 export function resolveProfile(profilesRepo: ProfilesRepository): MiddlewareHandler<ProfileEnv> {
   return async (c, next) => {
-    const headerValue = c.req.header(PROFILE_HEADER);
-    const raw = headerValue !== undefined ? headerValue : getCookie(c, PROFILE_COOKIE);
+    const headerValue = c.req.header(PROFILE_HEADER)
+    const raw = headerValue !== undefined ? headerValue : getCookie(c, PROFILE_COOKIE)
 
     if (raw === undefined) {
-      const defaultProfile = await profilesRepo.getDefault();
+      const defaultProfile = await profilesRepo.getDefault()
       if (!defaultProfile) {
-        return c.json({ error: "No existe un perfil por defecto" }, 500);
+        return c.json({ error: "No existe un perfil por defecto" }, 500)
       }
-      c.set("profileId", Number(defaultProfile.id));
-      await next();
-      return;
+      c.set("profileId", Number(defaultProfile.id))
+      await next()
+      return
     }
 
-    const numeric = parseId(raw.trim());
+    const numeric = parseId(raw.trim())
     if (numeric === null) {
-      return c.json({ error: "Id de perfil inválido" }, 400);
+      return c.json({ error: "Id de perfil inválido" }, 400)
     }
 
-    const profile = await profilesRepo.get(String(numeric));
+    const profile = await profilesRepo.get(String(numeric))
     if (!profile) {
-      return c.json({ error: "Perfil no encontrado" }, 404);
+      return c.json({ error: "Perfil no encontrado" }, 404)
     }
 
-    c.set("profileId", numeric);
-    await next();
-  };
+    c.set("profileId", numeric)
+    await next()
+  }
 }
 
 /** Monta `resolveProfile` únicamente sobre los prefijos con alcance de perfil. */
 export function mountProfileMiddleware(app: Hono, profilesRepo: ProfilesRepository): void {
-  const middleware = resolveProfile(profilesRepo);
+  const middleware = resolveProfile(profilesRepo)
   for (const pattern of SCOPED_PROFILE_PATHS) {
-    app.use(pattern, middleware);
+    app.use(pattern, middleware)
   }
 }

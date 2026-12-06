@@ -1,5 +1,5 @@
-import type { MoveStatusRequest, VacancyProcess } from "@apply/shared";
-import { json, request } from "./http.ts";
+import type { MoveStatusRequest, VacancyProcess } from "@apply/shared"
+import { json, request } from "./http.ts"
 
 export const processApi = {
   /** Estado, historial y contactos de la vacante (#80). */
@@ -11,4 +11,4 @@ export const processApi = {
       method: "POST",
       body: json(req),
     }),
-};
+}

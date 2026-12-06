@@ -4,46 +4,46 @@ import type {
   MoveStatusRequest,
   NewApplicationContactRequest,
   VacancyProcess,
-} from "@apply/shared";
-import { useCallback } from "react";
-import { toast } from "sonner";
-import { api } from "@/lib/api";
-import { useLoad } from "@/lib/use-load";
-import { STATUS_LABEL } from "./process-labels";
+} from "@apply/shared"
+import { useCallback } from "react"
+import { toast } from "sonner"
+import { api } from "@/lib/api"
+import { useLoad } from "@/lib/use-load"
+import { STATUS_LABEL } from "./process-labels"
 
 async function fetchProcess(vacancyId: string) {
   const [process, channels] = await Promise.all([
     api.process.get(vacancyId),
     api.applications.channels(),
-  ]);
-  return { process, channels };
+  ])
+  return { process, channels }
 }
 
 /** Corre la acción y avisa del resultado; resuelve `true` si salió bien. */
 async function attempt(run: () => Promise<unknown>, success: string): Promise<boolean> {
   try {
-    await run();
-    toast.success(success);
-    return true;
+    await run()
+    toast.success(success)
+    return true
   } catch (e) {
-    toast.error((e as Error).message);
-    return false;
+    toast.error((e as Error).message)
+    return false
   }
 }
 
 /** El proceso de una vacante: carga, mover el estado y gestionar sus contactos. */
 export function useVacancyProcess(vacancyId: string) {
-  const fetcher = useCallback(() => fetchProcess(vacancyId), [vacancyId]);
+  const fetcher = useCallback(() => fetchProcess(vacancyId), [vacancyId])
   const { load, reload, update } = useLoad<{ process: VacancyProcess; channels: Channel[] }>(
     fetcher,
-  );
-  const setProcess = (process: VacancyProcess) => update((d) => ({ ...d, process }));
+  )
+  const setProcess = (process: VacancyProcess) => update((d) => ({ ...d, process }))
   /** Corre la acción y vuelve a leer el proceso sin vaciar la vista. */
   const andRefresh = (run: () => Promise<unknown>, success: string) =>
     attempt(async () => {
-      await run();
-      setProcess(await api.process.get(vacancyId));
-    }, success);
+      await run()
+      setProcess(await api.process.get(vacancyId))
+    }, success)
 
   return {
     load,
@@ -61,7 +61,7 @@ export function useVacancyProcess(vacancyId: string) {
       await andRefresh(
         () => api.contacts.markProcessStart(vacancyId, contactId, isProcessStart),
         isProcessStart ? "Marcado como inicio del proceso" : "Inicio del proceso desmarcado",
-      );
+      )
     },
-  };
+  }
 }

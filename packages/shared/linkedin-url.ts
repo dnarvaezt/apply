@@ -3,14 +3,14 @@
  * se lee y se guarda la vista propia de esa vacante, sin parámetros de seguimiento.
  */
 export function canonicalVacancyUrl(url: string): string {
-  let parsed: URL;
+  let parsed: URL
   try {
-    parsed = new URL(url);
+    parsed = new URL(url)
   } catch {
-    return url;
+    return url
   }
-  const linkedIn = parsed.hostname === "linkedin.com" || parsed.hostname.endsWith(".linkedin.com");
-  const jobId = parsed.searchParams.get("currentJobId");
-  if (!linkedIn || !jobId || !/^\d+$/.test(jobId)) return url;
-  return `https://www.linkedin.com/jobs/view/${jobId}/`;
+  const linkedIn = parsed.hostname === "linkedin.com" || parsed.hostname.endsWith(".linkedin.com")
+  const jobId = parsed.searchParams.get("currentJobId")
+  if (!linkedIn || !jobId || !/^\d+$/.test(jobId)) return url
+  return `https://www.linkedin.com/jobs/view/${jobId}/`
 }

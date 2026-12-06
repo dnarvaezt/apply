@@ -5,73 +5,73 @@ import type {
   RequirementMatch,
   RetrievedChunk,
   Vacancy,
-} from "@apply/shared";
-import type { Chunk } from "./chunk.ts";
+} from "@apply/shared"
+import type { Chunk } from "./chunk.ts"
 
 /** Archivos con este prefijo siempre entran al contexto (contacto, resumen base). */
-export const ALWAYS_PREFIX = "00-";
-const TOP_PER_QUERY = 3;
-const MAX_CONTEXT_CHUNKS = 30;
-const LEXICAL_WEIGHT = 0.06;
+export const ALWAYS_PREFIX = "00-"
+const TOP_PER_QUERY = 3
+const MAX_CONTEXT_CHUNKS = 30
+const LEXICAL_WEIGHT = 0.06
 
 // Umbrales calibrados para multilingual-e5-small (similitudes comprimidas en ~0.7–0.95)
-export const STRONG = 0.88;
-export const PARTIAL = 0.835;
+export const STRONG = 0.88
+export const PARTIAL = 0.835
 
-export type QueryKind = "must" | "nice" | "other";
+export type QueryKind = "must" | "nice" | "other"
 export interface Query {
-  text: string;
-  kind: QueryKind;
+  text: string
+  kind: QueryKind
 }
 export interface Scored {
-  c: Chunk;
-  score: number;
+  c: Chunk
+  score: number
 }
 
 /** Peso de cada nivel en la cobertura ponderada de `mustHave` (D6). */
-export const MATCH_WEIGHTS: MatchWeights = { fuerte: 1, parcial: 0.5, débil: 0 };
+export const MATCH_WEIGHTS: MatchWeights = { fuerte: 1, parcial: 0.5, débil: 0 }
 
 /** Promedio de los pesos de los niveles de `mustHave`; 1 si la vacante no tiene ninguno. */
 export function weightedCoverage(mustLevels: MatchLevel[]): number {
-  if (mustLevels.length === 0) return 1;
-  return round(mustLevels.reduce((acc, l) => acc + MATCH_WEIGHTS[l], 0) / mustLevels.length);
+  if (mustLevels.length === 0) return 1
+  return round(mustLevels.reduce((acc, l) => acc + MATCH_WEIGHTS[l], 0) / mustLevels.length)
 }
 
 /** Similitud coseno de dos vectores ya normalizados (los de `embed`). */
 export function cosine(a: number[], b: number[]): number {
-  let dot = 0;
-  for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
-  return dot;
+  let dot = 0
+  for (let i = 0; i < a.length; i++) dot += a[i] * b[i]
+  return dot
 }
 
 /** Puntaje mínimo de cada nivel; la calibración (#25) prueba otros sin tocar los vigentes. */
 export interface Thresholds {
-  strong: number;
-  partial: number;
+  strong: number
+  partial: number
 }
 
 export function levelWith(score: number, { strong, partial }: Thresholds): MatchLevel {
-  if (score >= strong) return "fuerte";
-  if (score >= partial) return "parcial";
-  return "débil";
+  if (score >= strong) return "fuerte"
+  if (score >= partial) return "parcial"
+  return "débil"
 }
 
 export function level(score: number): MatchLevel {
-  return levelWith(score, { strong: STRONG, partial: PARTIAL });
+  return levelWith(score, { strong: STRONG, partial: PARTIAL })
 }
 
 /** Bonus léxico: fracción de términos de la consulta que aparecen literalmente en el chunk. */
 export function lexical(query: string, text: string): number {
   const terms = normalize(query)
     .split(/[^a-z0-9+#.]+/)
-    .filter((t) => t.length >= 3);
-  if (terms.length === 0) return 0;
-  const haystack = normalize(text);
-  return terms.filter((t) => haystack.includes(t)).length / terms.length;
+    .filter((t) => t.length >= 3)
+  if (terms.length === 0) return 0
+  const haystack = normalize(text)
+  return terms.filter((t) => haystack.includes(t)).length / terms.length
 }
 
 function normalize(s: string): string {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
 }
 
 /**
@@ -79,13 +79,13 @@ function normalize(s: string): string {
  * (nunca tiene saltos: sale de una línea `#` o del nombre del archivo) y el cuerpo después.
  */
 export function toContent(c: Pick<Chunk, "heading" | "text">): string {
-  return `${c.heading}\n${c.text}`;
+  return `${c.heading}\n${c.text}`
 }
 
 export function fromContent(content: string): Pick<Chunk, "heading" | "text"> {
-  const nl = content.indexOf("\n");
-  if (nl === -1) return { heading: content, text: "" };
-  return { heading: content.slice(0, nl), text: content.slice(nl + 1) };
+  const nl = content.indexOf("\n")
+  if (nl === -1) return { heading: content, text: "" }
+  return { heading: content.slice(0, nl), text: content.slice(nl + 1) }
 }
 
 /**
@@ -97,9 +97,9 @@ export function isStale(
   stored: { path: string; hash: string; model: string }[],
   model: string,
 ): boolean {
-  if (stored.some((s) => s.model !== model)) return true;
-  if (stored.length !== current.size) return true;
-  return stored.some((s) => current.get(s.path) !== s.hash);
+  if (stored.some((s) => s.model !== model)) return true
+  if (stored.length !== current.size) return true
+  return stored.some((s) => current.get(s.path) !== s.hash)
 }
 
 export function vacancyQueries(vacancy: Vacancy): Query[] {
@@ -108,7 +108,7 @@ export function vacancyQueries(vacancy: Vacancy): Query[] {
     ...vacancy.niceToHave.map((text) => ({ text, kind: "nice" as const })),
     ...vacancy.responsibilities.map((text) => ({ text, kind: "other" as const })),
     { text: `${vacancy.title}. ${vacancy.summary}`, kind: "other" },
-  ];
+  ]
 }
 
 /** Búsqueda híbrida: similitud coseno (de pgvector) + coincidencia literal. */
@@ -118,7 +118,7 @@ export function rankChunks(query: string, candidates: { chunk: Chunk; sem: numbe
       c: chunk,
       score: sem + LEXICAL_WEIGHT * lexical(query, `${chunk.heading} ${chunk.text}`),
     }))
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score)
 }
 
 /**
@@ -131,49 +131,49 @@ export function buildMatchReport(
   rankedPerQuery: Scored[][],
   always: Chunk[],
 ): MatchReport {
-  const best = new Map<string, { c: Chunk; score: number }>();
-  const requirements: RequirementMatch[] = [];
+  const best = new Map<string, { c: Chunk; score: number }>()
+  const requirements: RequirementMatch[] = []
 
   queries.forEach((q, qi) => {
-    const scored = rankedPerQuery[qi];
+    const scored = rankedPerQuery[qi]
     for (const { c, score } of scored.slice(0, TOP_PER_QUERY)) {
-      const prev = best.get(c.id);
-      if (!prev || score > prev.score) best.set(c.id, { c, score });
+      const prev = best.get(c.id)
+      if (!prev || score > prev.score) best.set(c.id, { c, score })
     }
 
     if (q.kind !== "other") {
-      const top = scored[0];
-      const lvl = top ? level(top.score) : "débil";
+      const top = scored[0]
+      const lvl = top ? level(top.score) : "débil"
       requirements.push({
         requirement: q.text,
         kind: q.kind,
         score: top ? round(top.score) : 0,
         level: lvl,
         evidence: top && lvl !== "débil" ? { file: top.c.file, heading: top.c.heading } : null,
-      });
+      })
     }
-  });
+  })
 
   const selected: RetrievedChunk[] = [...best.values()]
     .sort((a, b) => b.score - a.score)
     .slice(0, MAX_CONTEXT_CHUNKS)
-    .map(({ c, score }) => toRetrieved(c, score));
+    .map(({ c, score }) => toRetrieved(c, score))
 
   for (const c of always) {
-    if (!selected.some((s) => s.id === c.id)) selected.unshift(toRetrieved(c, 1));
+    if (!selected.some((s) => s.id === c.id)) selected.unshift(toRetrieved(c, 1))
   }
 
   const coverage = weightedCoverage(
     requirements.filter((r) => r.kind === "must").map((r) => r.level),
-  );
+  )
 
-  return { vacancyId, coverage, requirements, chunks: selected };
+  return { vacancyId, coverage, requirements, chunks: selected }
 }
 
 function toRetrieved(c: Chunk, score: number): RetrievedChunk {
-  return { id: c.id, file: c.file, heading: c.heading, text: c.text, score: round(score) };
+  return { id: c.id, file: c.file, heading: c.heading, text: c.text, score: round(score) }
 }
 
 export function round(n: number): number {
-  return Math.round(n * 1000) / 1000;
+  return Math.round(n * 1000) / 1000
 }

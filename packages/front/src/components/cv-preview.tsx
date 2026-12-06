@@ -1,6 +1,6 @@
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import "@apply/shared/cv-theme.css";
+import Markdown from "react-markdown"
+import remarkGfm from "remark-gfm"
+import "@apply/shared/cv-theme.css"
 
 /** Vista previa con el mismo CSS que se usa para el PDF, en proporción A4; en móvil, con márgenes cortos para que se lea. */
 export function CvPreview({ markdown }: { markdown: string }) {
@@ -10,5 +10,5 @@ export function CvPreview({ markdown }: { markdown: string }) {
         <Markdown remarkPlugins={[remarkGfm]}>{markdown}</Markdown>
       </article>
     </div>
-  );
+  )
 }

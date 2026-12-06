@@ -1,1 +1,1 @@
-export { canonicalVacancyUrl } from "@apply/shared";
+export { canonicalVacancyUrl } from "@apply/shared"

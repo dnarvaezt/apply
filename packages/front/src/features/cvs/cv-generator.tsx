@@ -1,13 +1,13 @@
-import type { CvDoc, MatchReport } from "@apply/shared";
-import { Loader2, Sparkles, Square } from "lucide-react";
-import { useRef, useState } from "react";
-import { toast } from "sonner";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { CvPreview } from "@/components/cv-preview";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { generateCv } from "@/lib/api";
+import type { CvDoc, MatchReport } from "@apply/shared"
+import { Loader2, Sparkles, Square } from "lucide-react"
+import { useRef, useState } from "react"
+import { toast } from "sonner"
+import { ConfirmDialog } from "@/components/confirm-dialog"
+import { CvPreview } from "@/components/cv-preview"
+import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { generateCv } from "@/lib/api"
 
 /**
  * Genera el CV de la vacante con instrucciones opcionales y muestra el texto mientras llega.
@@ -20,41 +20,41 @@ export function CvGenerator({
   onCreated,
   onGeneratingChange,
 }: {
-  vacancyId: string;
-  replacing?: boolean;
-  onMatch: (report: MatchReport) => void;
-  onCreated: (cv: CvDoc) => void;
-  onGeneratingChange?: (generating: boolean) => void;
+  vacancyId: string
+  replacing?: boolean
+  onMatch: (report: MatchReport) => void
+  onCreated: (cv: CvDoc) => void
+  onGeneratingChange?: (generating: boolean) => void
 }) {
-  const [instructions, setInstructions] = useState("");
-  const [generating, setGenerating] = useState(false);
-  const [status, setStatus] = useState("");
-  const [streamed, setStreamed] = useState("");
-  const abortRef = useRef<AbortController | null>(null);
+  const [instructions, setInstructions] = useState("")
+  const [generating, setGenerating] = useState(false)
+  const [status, setStatus] = useState("")
+  const [streamed, setStreamed] = useState("")
+  const abortRef = useRef<AbortController | null>(null)
 
   async function generate() {
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setGenerating(true);
-    onGeneratingChange?.(true);
-    setStreamed("");
+    const controller = new AbortController()
+    abortRef.current = controller
+    setGenerating(true)
+    onGeneratingChange?.(true)
+    setStreamed("")
     try {
       const cv = await generateCv(
         vacancyId,
         instructions,
         { onStatus: setStatus, onMatch, onDelta: (d) => setStreamed((s) => s + d) },
         controller.signal,
-      );
-      toast.success(replacing ? "CV regenerado y guardado" : "CV generado y guardado");
-      setStreamed("");
-      onCreated(cv);
+      )
+      toast.success(replacing ? "CV regenerado y guardado" : "CV generado y guardado")
+      setStreamed("")
+      onCreated(cv)
     } catch (e) {
-      if ((e as Error).name !== "AbortError") toast.error((e as Error).message);
+      if ((e as Error).name !== "AbortError") toast.error((e as Error).message)
     } finally {
-      setGenerating(false);
-      onGeneratingChange?.(false);
-      setStatus("");
-      abortRef.current = null;
+      setGenerating(false)
+      onGeneratingChange?.(false)
+      setStatus("")
+      abortRef.current = null
     }
   }
 
@@ -105,5 +105,5 @@ export function CvGenerator({
         </div>
       )}
     </div>
-  );
+  )
 }

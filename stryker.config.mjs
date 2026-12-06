@@ -1,8 +1,8 @@
 // Único archivo de configuración de Stryker (la mutación se limita a módulos puros, C6).
 // Uso: `npm run mutation` (completo, umbral 70%) y `npm run mut:smoke` (canario).
 // El canario se elige con la variable MUTATION_SMOKE=1.
-const smoke = process.env.MUTATION_SMOKE === "1";
-const reportDir = smoke ? "reports/mutation-smoke" : "reports/mutation";
+const smoke = process.env.MUTATION_SMOKE === "1"
+const reportDir = smoke ? "reports/mutation-smoke" : "reports/mutation"
 
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 export default {
@@ -74,4 +74,4 @@ export default {
   jsonReporter: { fileName: `${reportDir}/mutation.json` },
   tempDirName: ".stryker-tmp",
   thresholds: { high: 85, low: 70, break: 70 },
-};
+}

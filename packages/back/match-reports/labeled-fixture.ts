@@ -1,4 +1,4 @@
-import type { MatchLevel } from "@apply/shared";
+import type { MatchLevel } from "@apply/shared"
 
 /**
  * Par etiquetado a mano para la regresión del match (C9): el nivel esperado es el juicio de una
@@ -29,7 +29,7 @@ Ingeniera backend con 7 años construyendo APIs REST en TypeScript y Node.js sob
 ## Idiomas
 
 Español nativo, inglés avanzado (C1).
-`;
+`
 
 export const LABELED_EXPECTED: { requirement: string; kind: "must" | "nice"; level: MatchLevel }[] =
   [
@@ -43,10 +43,10 @@ export const LABELED_EXPECTED: { requirement: string; kind: "must" | "nice"; lev
     // "Pipelines de CI" sin nombrar la herramienta.
     { requirement: "Integración continua con GitHub Actions", kind: "nice", level: "parcial" },
     { requirement: "Fotografía de producto", kind: "nice", level: "débil" },
-  ];
+  ]
 
 export const LABELED_VACANCY = {
   mustHave: LABELED_EXPECTED.filter((r) => r.kind === "must").map((r) => r.requirement),
   niceToHave: LABELED_EXPECTED.filter((r) => r.kind === "nice").map((r) => r.requirement),
   keywords: ["TypeScript", "Node.js", "PostgreSQL", "Kubernetes", "Java"],
-};
+}

@@ -1,9 +1,9 @@
-import { z } from "zod";
-import { detectPlatform } from "../vacancies/platform.ts";
-import type { NewVacancy } from "../vacancies/repository.ts";
+import { z } from "zod"
+import { detectPlatform } from "../vacancies/platform.ts"
+import type { NewVacancy } from "../vacancies/repository.ts"
 
-const isoDate = z.iso.datetime({ offset: true });
-const legacyId = z.string().min(1);
+const isoDate = z.iso.datetime({ offset: true })
+const legacyId = z.string().min(1)
 
 /** Vacante como la escribía la versión en archivos (`data/vacancies/<id>.json`). */
 const legacyVacancySchema = z.object({
@@ -21,7 +21,7 @@ const legacyVacancySchema = z.object({
   niceToHave: z.array(z.string()),
   responsibilities: z.array(z.string()),
   keywords: z.array(z.string()),
-});
+})
 
 /** Metadatos del CV (`data/cvs/<id>.json`); el markdown va aparte en `<id>.md`. */
 const legacyCvMetaSchema = z.object({
@@ -30,33 +30,33 @@ const legacyCvMetaSchema = z.object({
   title: z.string(),
   createdAt: isoDate,
   updatedAt: isoDate,
-});
+})
 
-export type LegacyVacancy = z.infer<typeof legacyVacancySchema>;
-export type LegacyCvMeta = z.infer<typeof legacyCvMetaSchema>;
+export type LegacyVacancy = z.infer<typeof legacyVacancySchema>
+export type LegacyCvMeta = z.infer<typeof legacyCvMetaSchema>
 
 function parseWith<T>(schema: z.ZodType<T>, text: string): T {
-  let json: unknown;
+  let json: unknown
   try {
-    json = JSON.parse(text);
+    json = JSON.parse(text)
   } catch (error) {
-    throw new Error(`JSON inválido: ${(error as Error).message}`);
+    throw new Error(`JSON inválido: ${(error as Error).message}`)
   }
-  const result = schema.safeParse(json);
-  if (!result.success) throw new Error(z.prettifyError(result.error));
-  return result.data;
+  const result = schema.safeParse(json)
+  if (!result.success) throw new Error(z.prettifyError(result.error))
+  return result.data
 }
 
-export const parseLegacyVacancy = (text: string) => parseWith(legacyVacancySchema, text);
-export const parseLegacyCvMeta = (text: string) => parseWith(legacyCvMetaSchema, text);
+export const parseLegacyVacancy = (text: string) => parseWith(legacyVacancySchema, text)
+export const parseLegacyCvMeta = (text: string) => parseWith(legacyCvMetaSchema, text)
 
 /** Los archivos no guardaban publicador ni fecha de publicación: quedan desconocidos. */
 export function legacyVacancyToNew(v: LegacyVacancy): {
-  legacyId: string;
-  createdAt: Date;
-  input: NewVacancy;
+  legacyId: string
+  createdAt: Date
+  input: NewVacancy
 } {
-  const { id, createdAt, ...fields } = v;
+  const { id, createdAt, ...fields } = v
   return {
     legacyId: id,
     createdAt: new Date(createdAt),
@@ -69,5 +69,5 @@ export function legacyVacancyToNew(v: LegacyVacancy): {
       postedAt: null,
       postedAtPrecision: "unknown",
     },
-  };
+  }
 }

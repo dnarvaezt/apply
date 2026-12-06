@@ -1,5 +1,5 @@
-import path from "node:path";
-import { defineConfig } from "vitest/config";
+import path from "node:path"
+import { defineConfig } from "vitest/config"
 
 const alias = [
   { find: "@", replacement: path.resolve(import.meta.dirname, "./packages/front/src") },
@@ -7,7 +7,7 @@ const alias = [
     find: /^@apply\/shared$/,
     replacement: path.resolve(import.meta.dirname, "./packages/shared/index.ts"),
   },
-];
+]
 
 export default defineConfig({
   test: {
@@ -96,4 +96,4 @@ export default defineConfig({
       thresholds: { lines: 80, branches: 80 },
     },
   },
-});
+})

@@ -4,8 +4,8 @@ import type {
   Profile,
   ProfileSummary,
   UpdateProfileRequest,
-} from "@apply/shared";
-import { json, request } from "./http.ts";
+} from "@apply/shared"
+import { json, request } from "./http.ts"
 
 export const profilesApi = {
   list: () => request<Profile[]>("/profiles"),
@@ -21,4 +21,4 @@ export const profilesApi = {
     request<DeleteProfileResponse>(`/profiles/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
-};
+}

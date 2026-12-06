@@ -1,8 +1,8 @@
-import type { RequirementMatch } from "@apply/shared";
-import { FileSearch } from "lucide-react";
-import { LEVEL_VARIANT } from "@/components/level-style";
-import { Badge } from "@/components/reui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { RequirementMatch } from "@apply/shared"
+import { FileSearch } from "lucide-react"
+import { LEVEL_VARIANT } from "@/components/level-style"
+import { Badge } from "@/components/reui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 /** Requisitos con su nivel de match y, a la vista, la sección del perfil que lo respalda. */
 export function MatchList({
@@ -10,15 +10,15 @@ export function MatchList({
   items,
   matches,
 }: {
-  title: string;
-  items: string[];
-  matches?: RequirementMatch[];
+  title: string
+  items: string[]
+  matches?: RequirementMatch[]
 }) {
-  if (items.length === 0) return null;
-  const levels = items.map((item) => matches?.find((r) => r.requirement === item)?.level);
+  if (items.length === 0) return null
+  const levels = items.map((item) => matches?.find((r) => r.requirement === item)?.level)
   // «Débil» es un hueco del perfil; fuerte y parcial cuentan como cubiertos.
-  const covered = levels.filter((l) => l !== undefined && l !== "débil").length;
-  const counted = matches !== undefined && levels.some((l) => l !== undefined);
+  const covered = levels.filter((l) => l !== undefined && l !== "débil").length
+  const counted = matches !== undefined && levels.some((l) => l !== undefined)
   return (
     <Card data-id="match-list">
       <CardHeader>
@@ -41,7 +41,7 @@ export function MatchList({
       <CardContent>
         <ul className="flex flex-col divide-y" aria-label={title}>
           {items.map((item) => {
-            const m = matches?.find((r) => r.requirement === item);
+            const m = matches?.find((r) => r.requirement === item)
             return (
               <li
                 key={item}
@@ -63,10 +63,10 @@ export function MatchList({
                   </span>
                 )}
               </li>
-            );
+            )
           })}
         </ul>
       </CardContent>
     </Card>
-  );
+  )
 }

@@ -1,11 +1,11 @@
-"use client";
+"use client"
 
-import type { Company } from "@apply/shared";
-import { AlertCircle, ExternalLink, Loader2, RotateCcw } from "lucide-react";
-import { type FormEvent, useEffect, useId, useState } from "react";
-import { toast } from "sonner";
-import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert";
-import { Button } from "@/components/ui/button";
+import type { Company } from "@apply/shared"
+import { AlertCircle, ExternalLink, Loader2, RotateCcw } from "lucide-react"
+import { type FormEvent, useEffect, useId, useState } from "react"
+import { toast } from "sonner"
+import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -13,25 +13,25 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { ApiError, api } from "@/lib/api";
-import { type CompanyFormValues, EMPTY_COMPANY_FORM, toCreateCompanyPayload } from "./company-form";
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { ApiError, api } from "@/lib/api"
+import { type CompanyFormValues, EMPTY_COMPANY_FORM, toCreateCompanyPayload } from "./company-form"
 
 interface ConflictState {
-  message: string;
-  existingId: string;
-  archived: boolean;
+  message: string
+  existingId: string
+  archived: boolean
 }
 
 export interface CreateCompanyDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onCreated: (company: Company) => void;
-  onOpenExisting: (id: string) => void;
-  onRestored: (company: Company) => void;
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onCreated: (company: Company) => void
+  onOpenExisting: (id: string) => void
+  onRestored: (company: Company) => void
 }
 
 /** Diálogo de creación de empresa con resolución guiada de conflicto `409` (#110 REQ-006). */
@@ -42,84 +42,84 @@ export function CreateCompanyDialog({
   onOpenExisting,
   onRestored,
 }: CreateCompanyDialogProps) {
-  const [values, setValues] = useState<CompanyFormValues>(EMPTY_COMPANY_FORM);
-  const [submitting, setSubmitting] = useState(false);
-  const [restoring, setRestoring] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<ConflictState | null>(null);
+  const [values, setValues] = useState<CompanyFormValues>(EMPTY_COMPANY_FORM)
+  const [submitting, setSubmitting] = useState(false)
+  const [restoring, setRestoring] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [conflict, setConflict] = useState<ConflictState | null>(null)
 
-  const nameId = useId();
-  const sectorId = useId();
-  const locationId = useId();
-  const websiteId = useId();
-  const notesId = useId();
+  const nameId = useId()
+  const sectorId = useId()
+  const locationId = useId()
+  const websiteId = useId()
+  const notesId = useId()
 
   useEffect(() => {
     if (open) {
-      setValues(EMPTY_COMPANY_FORM);
-      setError(null);
-      setConflict(null);
-      setSubmitting(false);
-      setRestoring(false);
+      setValues(EMPTY_COMPANY_FORM)
+      setError(null)
+      setConflict(null)
+      setSubmitting(false)
+      setRestoring(false)
     }
-  }, [open]);
+  }, [open])
 
   function handleOpenChange(next: boolean) {
-    if (submitting || restoring) return;
-    onOpenChange(next);
+    if (submitting || restoring) return
+    onOpenChange(next)
   }
 
   function updateField<K extends keyof CompanyFormValues>(field: K, value: string) {
-    setValues((prev) => ({ ...prev, [field]: value }));
-    setError(null);
-    setConflict(null);
+    setValues((prev) => ({ ...prev, [field]: value }))
+    setError(null)
+    setConflict(null)
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (submitting || restoring) return;
-    const payload = toCreateCompanyPayload(values);
+    event.preventDefault()
+    if (submitting || restoring) return
+    const payload = toCreateCompanyPayload(values)
     if (!payload.name) {
-      setError("El nombre de la empresa es obligatorio.");
-      return;
+      setError("El nombre de la empresa es obligatorio.")
+      return
     }
 
-    setSubmitting(true);
-    setError(null);
-    setConflict(null);
+    setSubmitting(true)
+    setError(null)
+    setConflict(null)
     try {
-      const created = await api.companies.create(payload);
-      toast.success(`Empresa "${created.name}" creada`);
-      onOpenChange(false);
-      onCreated(created);
+      const created = await api.companies.create(payload)
+      toast.success(`Empresa "${created.name}" creada`)
+      onOpenChange(false)
+      onCreated(created)
     } catch (err) {
       if (err instanceof ApiError && err.status === 409 && err.existingId) {
         setConflict({
           message: err.message,
           existingId: err.existingId,
           archived: Boolean(err.archived),
-        });
+        })
       } else {
-        setError(err instanceof Error ? err.message : "No se pudo crear la empresa.");
+        setError(err instanceof Error ? err.message : "No se pudo crear la empresa.")
       }
     } finally {
-      setSubmitting(false);
+      setSubmitting(false)
     }
   }
 
   async function handleRestoreExisting() {
-    if (!conflict || restoring) return;
-    setRestoring(true);
-    setError(null);
+    if (!conflict || restoring) return
+    setRestoring(true)
+    setError(null)
     try {
-      const restored = await api.companies.unarchive(conflict.existingId);
-      toast.success(`Empresa "${restored.name}" restaurada`);
-      onOpenChange(false);
-      onRestored(restored);
+      const restored = await api.companies.unarchive(conflict.existingId)
+      toast.success(`Empresa "${restored.name}" restaurada`)
+      onOpenChange(false)
+      onRestored(restored)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo restaurar la empresa.");
+      setError(err instanceof Error ? err.message : "No se pudo restaurar la empresa.")
     } finally {
-      setRestoring(false);
+      setRestoring(false)
     }
   }
 
@@ -159,8 +159,8 @@ export function CreateCompanyDialog({
                     size="sm"
                     variant="outline"
                     onClick={() => {
-                      onOpenChange(false);
-                      onOpenExisting(conflict.existingId);
+                      onOpenChange(false)
+                      onOpenExisting(conflict.existingId)
                     }}
                   >
                     <ExternalLink aria-hidden="true" /> Abrir empresa
@@ -254,5 +254,5 @@ export function CreateCompanyDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
+  )
 }

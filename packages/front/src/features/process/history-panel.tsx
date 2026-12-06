@@ -1,16 +1,16 @@
-import type { VacancyProcess } from "@apply/shared";
-import { useState } from "react";
-import { LoadFailure, LoadingBlock } from "@/components/load-state";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { ReplySyncNotice } from "@/features/applications/reply-sync-notice";
-import { useReplySyncStatus } from "@/features/applications/use-reply-sync-status";
-import { isGmailEnabled } from "@/features/gmail/gmail-enabled";
-import { MoveStatusDialog, type MoveTarget } from "./move-status-dialog";
-import { StatusHistory } from "./status-history";
-import { StatusStepper } from "./status-stepper";
-import { useVacancyProcess } from "./use-vacancy-process";
-import { VacancyStatusBadge } from "./vacancy-status-badge";
+import type { VacancyProcess } from "@apply/shared"
+import { useState } from "react"
+import { LoadFailure, LoadingBlock } from "@/components/load-state"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Separator } from "@/components/ui/separator"
+import { ReplySyncNotice } from "@/features/applications/reply-sync-notice"
+import { useReplySyncStatus } from "@/features/applications/use-reply-sync-status"
+import { isGmailEnabled } from "@/features/gmail/gmail-enabled"
+import { MoveStatusDialog, type MoveTarget } from "./move-status-dialog"
+import { StatusHistory } from "./status-history"
+import { StatusStepper } from "./status-stepper"
+import { useVacancyProcess } from "./use-vacancy-process"
+import { VacancyStatusBadge } from "./vacancy-status-badge"
 
 /**
  * Historial de la vacante (#92): estado actual con «Mover a…», los pasos del flujo y los
@@ -20,16 +20,16 @@ export function HistoryPanel({
   vacancyId,
   onMoved,
 }: {
-  vacancyId: string;
+  vacancyId: string
   /** Avisa el nuevo estado, para que el encabezado de la vacante lo refleje. */
-  onMoved?: (state: Pick<VacancyProcess, "status" | "discardReason">) => void;
+  onMoved?: (state: Pick<VacancyProcess, "status" | "discardReason">) => void
 }) {
-  const { load, reload, move } = useVacancyProcess(vacancyId);
-  const [moveTarget, setMoveTarget] = useState<MoveTarget>(null);
-  const syncStatus = useReplySyncStatus();
+  const { load, reload, move } = useVacancyProcess(vacancyId)
+  const [moveTarget, setMoveTarget] = useState<MoveTarget>(null)
+  const syncStatus = useReplySyncStatus()
 
   if (load.state === "loading")
-    return <LoadingBlock label="Cargando el historial…" className="h-64" />;
+    return <LoadingBlock label="Cargando el historial…" className="h-64" />
   if (load.state === "error") {
     return (
       <LoadFailure
@@ -37,10 +37,10 @@ export function HistoryPanel({
         message={load.message}
         onRetry={() => void reload()}
       />
-    );
+    )
   }
 
-  const { process, channels } = load.data;
+  const { process, channels } = load.data
   return (
     <Card data-id="history-panel">
       <CardHeader className="flex flex-wrap items-center justify-between gap-3">
@@ -54,9 +54,9 @@ export function HistoryPanel({
           target={moveTarget}
           onTargetChange={setMoveTarget}
           onMove={async (req) => {
-            const moved = await move(req);
-            if (moved) onMoved?.({ status: req.to, discardReason: req.discardReason ?? null });
-            return moved;
+            const moved = await move(req)
+            if (moved) onMoved?.({ status: req.to, discardReason: req.discardReason ?? null })
+            return moved
           }}
         />
       </CardHeader>
@@ -69,5 +69,5 @@ export function HistoryPanel({
         </div>
       </CardContent>
     </Card>
-  );
+  )
 }

@@ -1,45 +1,45 @@
-import type { QuizSessionStatus } from "@apply/shared";
-import { Play, Square } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import type { QuizSessionStatus } from "@apply/shared"
+import { Play, Square } from "lucide-react"
+import { type FormEvent, useEffect, useRef, useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 
 export interface QuizUrlFormProps {
-  status: QuizSessionStatus;
-  targetUrl: string | null;
-  wsConnected: boolean;
-  onStart: (url: string) => boolean;
-  onStop: () => void;
+  status: QuizSessionStatus
+  targetUrl: string | null
+  wsConnected: boolean
+  onStart: (url: string) => boolean
+  onStop: () => void
 }
 
 export function QuizUrlForm({ status, targetUrl, wsConnected, onStart, onStop }: QuizUrlFormProps) {
-  const [url, setUrl] = useState(targetUrl ?? "");
-  const [fieldError, setFieldError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [url, setUrl] = useState(targetUrl ?? "")
+  const [fieldError, setFieldError] = useState<string | null>(null)
+  const inputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     if (targetUrl && !url && document.activeElement !== inputRef.current) {
-      setUrl(targetUrl);
+      setUrl(targetUrl)
     }
-  }, [targetUrl, url]);
+  }, [targetUrl, url])
 
-  const busy = status === "connecting";
-  const active = status !== "idle";
+  const busy = status === "connecting"
+  const active = status !== "idle"
 
   const handleSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
-    const clean = url.trim();
+    event.preventDefault()
+    if (busy) return
+    const clean = url.trim()
     if (!clean) {
-      setFieldError("Ingresa la URL del cuestionario o un filtro de pestaña.");
-      inputRef.current?.focus();
-      return;
+      setFieldError("Ingresa la URL del cuestionario o un filtro de pestaña.")
+      inputRef.current?.focus()
+      return
     }
-    setFieldError(null);
-    onStart(clean);
-  };
+    setFieldError(null)
+    onStart(clean)
+  }
 
   return (
     <Card data-id="quiz-url-form">
@@ -67,7 +67,7 @@ export function QuizUrlForm({ status, targetUrl, wsConnected, onStart, onStop }:
               value={url}
               onChange={(event) => setUrl(event.target.value)}
               onBlur={() => {
-                if (url.trim()) setFieldError(null);
+                if (url.trim()) setFieldError(null)
               }}
               placeholder="https://ejemplo.com/cuestionario"
               aria-invalid={fieldError ? "true" : undefined}
@@ -110,5 +110,5 @@ export function QuizUrlForm({ status, targetUrl, wsConnected, onStart, onStop }:
         </form>
       </CardContent>
     </Card>
-  );
+  )
 }

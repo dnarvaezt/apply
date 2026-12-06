@@ -1,22 +1,22 @@
-import type { ContactInput, NewApplicationContactRequest } from "@apply/shared";
-import { Loader2 } from "lucide-react";
-import { type FormEvent, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import type { ContactInput, NewApplicationContactRequest } from "@apply/shared"
+import { Loader2 } from "lucide-react"
+import { type FormEvent, useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 
-type TextKey = Exclude<keyof ContactInput, "name">;
+type TextKey = Exclude<keyof ContactInput, "name">
 
 const TEXT_FIELDS: { key: TextKey; label: string; type: string; autoComplete: string }[] = [
   { key: "title", label: "Cargo", type: "text", autoComplete: "organization-title" },
   { key: "email", label: "Email", type: "email", autoComplete: "email" },
   { key: "phone", label: "Teléfono", type: "tel", autoComplete: "tel" },
   { key: "profileUrl", label: "LinkedIn", type: "url", autoComplete: "url" },
-];
+]
 
-const orEmpty = (v: string | null | undefined) => v ?? "";
-const orNull = (v: string) => v.trim() || null;
+const orEmpty = (v: string | null | undefined) => v ?? ""
+const orNull = (v: string) => v.trim() || null
 
 /**
  * Datos de un contacto (REQ-002). Sin `initial` crea uno y ofrece marcarlo como inicio del
@@ -28,27 +28,27 @@ export function ContactForm({
   onSubmit,
   onCancel,
 }: {
-  initial?: ContactInput;
-  submitLabel: string;
+  initial?: ContactInput
+  submitLabel: string
   /** Resuelve `true` si el contacto quedó guardado. */
-  onSubmit: (input: NewApplicationContactRequest) => Promise<boolean>;
-  onCancel: () => void;
+  onSubmit: (input: NewApplicationContactRequest) => Promise<boolean>
+  onCancel: () => void
 }) {
-  const [name, setName] = useState(orEmpty(initial?.name));
+  const [name, setName] = useState(orEmpty(initial?.name))
   const [text, setText] = useState<Record<TextKey, string>>({
     title: orEmpty(initial?.title),
     email: orEmpty(initial?.email),
     phone: orEmpty(initial?.phone),
     profileUrl: orEmpty(initial?.profileUrl),
     notes: orEmpty(initial?.notes),
-  });
-  const [isProcessStart, setIsProcessStart] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const prefix = initial ? "edit-contact" : "new-contact";
+  })
+  const [isProcessStart, setIsProcessStart] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const prefix = initial ? "edit-contact" : "new-contact"
 
   async function submit(e: FormEvent) {
-    e.preventDefault();
-    setSaving(true);
+    e.preventDefault()
+    setSaving(true)
     const input: ContactInput = {
       name: name.trim(),
       title: orNull(text.title),
@@ -56,9 +56,9 @@ export function ContactForm({
       phone: orNull(text.phone),
       profileUrl: orNull(text.profileUrl),
       notes: orNull(text.notes),
-    };
-    await onSubmit(initial ? input : { ...input, isProcessStart });
-    setSaving(false);
+    }
+    await onSubmit(initial ? input : { ...input, isProcessStart })
+    setSaving(false)
   }
 
   return (
@@ -116,5 +116,5 @@ export function ContactForm({
         </Button>
       </div>
     </form>
-  );
+  )
 }

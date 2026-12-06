@@ -1,30 +1,30 @@
-import { and, asc, cosineDistance, count, eq, inArray, like, max, sql } from "drizzle-orm";
-import { profileChunks } from "#db";
-import type { Db } from "../db.ts";
-import type { Chunk } from "./chunk.ts";
-import { ALWAYS_PREFIX, fromContent, toContent } from "./match.ts";
+import { and, asc, cosineDistance, count, eq, inArray, like, max, sql } from "drizzle-orm"
+import { profileChunks } from "#db"
+import type { Db } from "../db.ts"
+import type { Chunk } from "./chunk.ts"
+import { ALWAYS_PREFIX, fromContent, toContent } from "./match.ts"
 
 export interface StoredSource {
-  path: string;
-  hash: string;
-  model: string;
+  path: string
+  hash: string
+  model: string
 }
 
 export interface FileChunks {
-  path: string;
-  hash: string;
-  mtime: Date;
-  chunks: (Chunk & { vector: number[] })[];
+  path: string
+  hash: string
+  mtime: Date
+  chunks: (Chunk & { vector: number[] })[]
 }
 
 const chunkColumns = {
   path: profileChunks.sourcePath,
   index: profileChunks.chunkIndex,
   content: profileChunks.content,
-};
+}
 
 function toChunk(row: { path: string; index: number; content: string }): Chunk {
-  return { id: `${row.path}#${row.index}`, file: row.path, ...fromContent(row.content) };
+  return { id: `${row.path}#${row.index}`, file: row.path, ...fromContent(row.content) }
 }
 
 /** Fragmentos del perfil en `profile_chunks` (D2): un archivo = un grupo de filas con su hash, aislado por `profileId`. */
@@ -39,16 +39,16 @@ export function createProfileChunksRepository(db: Db) {
       })
       .from(profileChunks)
       .where(eq(profileChunks.profileId, profileId))
-      .orderBy(asc(profileChunks.sourcePath), asc(profileChunks.embedModel));
-    return rows;
+      .orderBy(asc(profileChunks.sourcePath), asc(profileChunks.embedModel))
+    return rows
   }
 
   async function summary(profileId: number): Promise<{ chunks: number; builtAt: Date | null }> {
     const [row] = await db
       .select({ chunks: count(), builtAt: max(profileChunks.createdAt) })
       .from(profileChunks)
-      .where(eq(profileChunks.profileId, profileId));
-    return { chunks: row?.chunks ?? 0, builtAt: row?.builtAt ?? null };
+      .where(eq(profileChunks.profileId, profileId))
+    return { chunks: row?.chunks ?? 0, builtAt: row?.builtAt ?? null }
   }
 
   /**
@@ -62,15 +62,15 @@ export function createProfileChunksRepository(db: Db) {
     removed: string[],
     model: string,
   ): Promise<void> {
-    const paths = [...removed, ...files.map((f) => f.path)];
-    if (paths.length === 0) return;
+    const paths = [...removed, ...files.map((f) => f.path)]
+    if (paths.length === 0) return
     await db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('profile_chunks'), ${profileId})`);
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('profile_chunks'), ${profileId})`)
       await tx
         .delete(profileChunks)
         .where(
           and(eq(profileChunks.profileId, profileId), inArray(profileChunks.sourcePath, paths)),
-        );
+        )
       const values = files.flatMap((f) =>
         f.chunks.map((c, i) => ({
           profileId,
@@ -82,9 +82,9 @@ export function createProfileChunksRepository(db: Db) {
           embedding: c.vector,
           embedModel: model,
         })),
-      );
-      if (values.length > 0) await tx.insert(profileChunks).values(values);
-    });
+      )
+      if (values.length > 0) await tx.insert(profileChunks).values(values)
+    })
   }
 
   /** Búsqueda exacta por similitud coseno en pgvector, sobre los fragmentos del perfil y modelo. */
@@ -93,13 +93,13 @@ export function createProfileChunksRepository(db: Db) {
     vector: number[],
     model: string,
   ): Promise<{ chunk: Chunk; sem: number }[]> {
-    const distance = cosineDistance(profileChunks.embedding, vector);
+    const distance = cosineDistance(profileChunks.embedding, vector)
     const rows = await db
       .select({ ...chunkColumns, sem: sql<number>`1 - (${distance})`.mapWith(Number) })
       .from(profileChunks)
       .where(and(eq(profileChunks.profileId, profileId), eq(profileChunks.embedModel, model)))
-      .orderBy(distance);
-    return rows.map((r) => ({ chunk: toChunk(r), sem: r.sem }));
+      .orderBy(distance)
+    return rows.map((r) => ({ chunk: toChunk(r), sem: r.sem }))
   }
 
   /** Fragmentos de los archivos `00-` del perfil, que siempre van al contexto. */
@@ -114,9 +114,9 @@ export function createProfileChunksRepository(db: Db) {
           eq(profileChunks.embedModel, model),
         ),
       )
-      .orderBy(asc(profileChunks.sourcePath), asc(profileChunks.chunkIndex));
-    return rows.map(toChunk);
+      .orderBy(asc(profileChunks.sourcePath), asc(profileChunks.chunkIndex))
+    return rows.map(toChunk)
   }
 
-  return { sources, summary, replace, similar, always };
+  return { sources, summary, replace, similar, always }
 }

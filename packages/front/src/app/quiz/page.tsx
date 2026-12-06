@@ -1,7 +1,7 @@
-"use client";
+"use client"
 
-import { QuizPage } from "@/features/quiz/quiz-page";
+import { QuizPage } from "@/features/quiz/quiz-page"
 
 export default function Page() {
-  return <QuizPage />;
+  return <QuizPage />
 }

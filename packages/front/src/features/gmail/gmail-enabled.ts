@@ -4,5 +4,5 @@
  * e2e). Next fija el valor al arrancar `next dev` o al compilar.
  */
 export function isGmailEnabled(): boolean {
-  return process.env.NEXT_PUBLIC_GMAIL === "1";
+  return process.env.NEXT_PUBLIC_GMAIL === "1"
 }

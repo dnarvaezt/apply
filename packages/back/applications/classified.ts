@@ -1,11 +1,11 @@
-import type { ApplicationEventType } from "@apply/shared";
+import type { ApplicationEventType } from "@apply/shared"
 
 /** Qué hace que una postulación cuente como clasificada. */
 export interface ClassifiedDefinition {
   /** Tipos de evento que la clasifican al llegar a ellos. */
-  eventTypes: readonly ApplicationEventType[];
+  eventTypes: readonly ApplicationEventType[]
   /** Si un contacto marcado como inicio de proceso también la clasifica. */
-  processStartContact: boolean;
+  processStartContact: boolean
 }
 
 /**
@@ -15,4 +15,4 @@ export interface ClassifiedDefinition {
 export const CLASSIFIED: ClassifiedDefinition = {
   eventTypes: ["interview", "assessment", "offer"],
   processStartContact: true,
-};
+}

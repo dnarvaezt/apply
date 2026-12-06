@@ -1,5 +1,5 @@
-import { CvRoute } from "@/features/cvs/cv-route";
+import { CvRoute } from "@/features/cvs/cv-route"
 
 export default function Page() {
-  return <CvRoute />;
+  return <CvRoute />
 }

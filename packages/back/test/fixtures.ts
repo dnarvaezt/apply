@@ -1,5 +1,5 @@
-import type { ExtractedVacancy } from "../llm.ts";
-import type { NewVacancy } from "../vacancies/repository.ts";
+import type { ExtractedVacancy } from "../llm.ts"
+import type { NewVacancy } from "../vacancies/repository.ts"
 
 export function extracted(overrides: Partial<ExtractedVacancy> = {}): ExtractedVacancy {
   return {
@@ -17,11 +17,11 @@ export function extracted(overrides: Partial<ExtractedVacancy> = {}): ExtractedV
     posterTitle: null,
     postedAtText: null,
     ...overrides,
-  };
+  }
 }
 
 export function newVacancy(overrides: Partial<NewVacancy> = {}): NewVacancy {
-  const { postedAtText: _postedAtText, ...fields } = extracted();
+  const { postedAtText: _postedAtText, ...fields } = extracted()
   return {
     sourceUrl: null,
     rawText: "Texto original de la vacante ".repeat(5),
@@ -31,5 +31,5 @@ export function newVacancy(overrides: Partial<NewVacancy> = {}): NewVacancy {
     postedAt: null,
     postedAtPrecision: "unknown",
     ...overrides,
-  };
+  }
 }

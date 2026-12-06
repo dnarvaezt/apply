@@ -1,9 +1,9 @@
-"use client";
+"use client"
 
-import { Loader2, Plus, Settings2 } from "lucide-react";
-import Link from "next/link";
-import { type FormEvent, useId, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Loader2, Plus, Settings2 } from "lucide-react"
+import Link from "next/link"
+import { type FormEvent, useId, useRef, useState } from "react"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -12,54 +12,54 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { useProfile } from "./profile-provider";
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { useProfile } from "./profile-provider"
 
 /** Selector de perfil activo y diálogo de creación en `app-shell__topbar`. */
 export function ProfileSwitcher() {
-  const { profiles, activeProfileId, selectProfile, createProfile } = useProfile();
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const selectId = useId();
-  const inputId = useId();
-  const errorId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const { profiles, activeProfileId, selectProfile, createProfile } = useProfile()
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState("")
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const selectId = useId()
+  const inputId = useId()
+  const errorId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
 
   function handleOpenChange(next: boolean) {
-    if (submitting) return;
-    setOpen(next);
+    if (submitting) return
+    setOpen(next)
     if (!next) {
-      setName("");
-      setError(null);
+      setName("")
+      setError(null)
     }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (submitting) return;
+    event.preventDefault()
+    if (submitting) return
 
-    const trimmed = name.trim();
+    const trimmed = name.trim()
     if (!trimmed) {
-      setError("El nombre del perfil es obligatorio.");
-      inputRef.current?.focus();
-      return;
+      setError("El nombre del perfil es obligatorio.")
+      inputRef.current?.focus()
+      return
     }
 
-    setSubmitting(true);
-    setError(null);
+    setSubmitting(true)
+    setError(null)
     try {
-      await createProfile(trimmed);
-      setOpen(false);
-      setName("");
+      await createProfile(trimmed)
+      setOpen(false)
+      setName("")
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo crear el perfil.");
+      setError(err instanceof Error ? err.message : "No se pudo crear el perfil.")
     } finally {
-      setSubmitting(false);
+      setSubmitting(false)
     }
   }
 
@@ -129,8 +129,8 @@ export function ProfileSwitcher() {
                 id={inputId}
                 value={name}
                 onChange={(event) => {
-                  setName(event.target.value);
-                  if (error) setError(null);
+                  setName(event.target.value)
+                  if (error) setError(null)
                 }}
                 placeholder="Ej. Backend Senior"
                 disabled={submitting}
@@ -167,5 +167,5 @@ export function ProfileSwitcher() {
         </DialogContent>
       </Dialog>
     </div>
-  );
+  )
 }

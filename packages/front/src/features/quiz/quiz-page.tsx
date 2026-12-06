@@ -1,18 +1,18 @@
-import type { QuizSessionStatus } from "@apply/shared";
-import { LoadFailure } from "@/components/load-state";
-import { Badge, type BadgeProps } from "@/components/reui/badge";
-import { QuizHistoryList } from "./quiz-history-list";
-import { QuizQaCard } from "./quiz-qa-card";
-import { QuizUrlForm } from "./quiz-url-form";
-import { useQuizWs, type WsConnectionState } from "./use-quiz-ws";
+import type { QuizSessionStatus } from "@apply/shared"
+import { LoadFailure } from "@/components/load-state"
+import { Badge, type BadgeProps } from "@/components/reui/badge"
+import { QuizHistoryList } from "./quiz-history-list"
+import { QuizQaCard } from "./quiz-qa-card"
+import { QuizUrlForm } from "./quiz-url-form"
+import { useQuizWs, type WsConnectionState } from "./use-quiz-ws"
 
-type BadgeVariant = NonNullable<BadgeProps["variant"]>;
+type BadgeVariant = NonNullable<BadgeProps["variant"]>
 
 const WS_BADGE: Record<WsConnectionState, { label: string; variant: BadgeVariant }> = {
   connecting: { label: "WS: Conectando", variant: "warning-light" },
   connected: { label: "WS: Conectado", variant: "success-light" },
   reconnecting: { label: "WS: Reconectando…", variant: "warning-light" },
-};
+}
 
 const SESSION_BADGE: Record<QuizSessionStatus, { label: string; variant: BadgeVariant }> = {
   idle: { label: "En espera", variant: "secondary" },
@@ -20,15 +20,15 @@ const SESSION_BADGE: Record<QuizSessionStatus, { label: string; variant: BadgeVa
   watching: { label: "Vigilando en vivo", variant: "success-light" },
   analyzing: { label: "Analizando cambio…", variant: "warning-light" },
   error: { label: "Error", variant: "destructive-light" },
-};
+}
 
 /** Vista principal de cuestionarios en vivo vía WebSocket + Chrome MCP. */
 export function QuizPage() {
   const { wsState, session, activeEntry, socketError, start, stop, retry, selectEntry } =
-    useQuizWs();
-  const wsBadge = WS_BADGE[wsState];
-  const sessionBadge = SESSION_BADGE[session.status];
-  const errorMessage = socketError ?? session.error;
+    useQuizWs()
+  const wsBadge = WS_BADGE[wsState]
+  const sessionBadge = SESSION_BADGE[session.status]
+  const errorMessage = socketError ?? session.error
 
   return (
     <div className="flex flex-col gap-4" data-id="quiz-page">
@@ -85,5 +85,5 @@ export function QuizPage() {
         />
       </div>
     </div>
-  );
+  )
 }

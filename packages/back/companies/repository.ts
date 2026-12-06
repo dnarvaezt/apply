@@ -1,25 +1,25 @@
-import type { Company, CompanyDetail, CompanyWithCounts, Contact, Vacancy } from "@apply/shared";
-import { and, asc, count, desc, eq, ilike, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
-import { companies, contacts, platforms, vacancies } from "#db";
-import type { Db, Executor } from "../db.ts";
-import { formatId, parseId } from "../ids.ts";
-import { isPgUniqueViolation } from "../pg-errors.ts";
-import type { CompanyListQuery, CreateCompanyInput, UpdateCompanyInput } from "./fields.ts";
-import { normalizeCompanyName } from "./normalize.ts";
+import type { Company, CompanyDetail, CompanyWithCounts, Contact, Vacancy } from "@apply/shared"
+import { and, asc, count, desc, eq, ilike, isNotNull, isNull, ne, or, sql } from "drizzle-orm"
+import { companies, contacts, platforms, vacancies } from "#db"
+import type { Db, Executor } from "../db.ts"
+import { formatId, parseId } from "../ids.ts"
+import { isPgUniqueViolation } from "../pg-errors.ts"
+import type { CompanyListQuery, CreateCompanyInput, UpdateCompanyInput } from "./fields.ts"
+import { normalizeCompanyName } from "./normalize.ts"
 
-const COMPANY_UNIQUE_CONSTRAINT = "companies_profile_normalized_uq";
+const COMPANY_UNIQUE_CONSTRAINT = "companies_profile_normalized_uq"
 
 export interface UpsertCompanyOptions {
-  reactivate?: boolean;
+  reactivate?: boolean
 }
 
 export type CompanyWriteResult =
   | { status: "ok"; company: Company }
-  | { status: "conflict"; existingId: string; archived: boolean };
+  | { status: "conflict"; existingId: string; archived: boolean }
 
-export type CompanyUpdateResult = CompanyWriteResult | { status: "not_found" };
+export type CompanyUpdateResult = CompanyWriteResult | { status: "not_found" }
 
-type CompanyRow = typeof companies.$inferSelect;
+type CompanyRow = typeof companies.$inferSelect
 
 function toCompany(row: CompanyRow): Company {
   return {
@@ -31,11 +31,11 @@ function toCompany(row: CompanyRow): Company {
     notes: row.notes,
     archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
-  };
+  }
 }
 
 function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, "\\$&");
+  return value.replace(/[\\%_]/g, "\\$&")
 }
 
 /**
@@ -48,9 +48,9 @@ export async function upsertCompany(
   profileId: number,
   options?: UpsertCompanyOptions,
 ): Promise<number | null> {
-  const trimmed = name.trim();
-  if (trimmed === "") return null;
-  const reactivate = options?.reactivate ?? true;
+  const trimmed = name.trim()
+  if (trimmed === "") return null
+  const reactivate = options?.reactivate ?? true
   const [row] = await db
     .insert(companies)
     .values({
@@ -64,9 +64,9 @@ export async function upsertCompany(
         ? { name: sql`${companies.name}`, archivedAt: null }
         : { name: sql`${companies.name}` },
     })
-    .returning({ id: companies.id });
-  if (!row) throw new Error("No se pudo guardar la empresa");
-  return row.id;
+    .returning({ id: companies.id })
+  if (!row) throw new Error("No se pudo guardar la empresa")
+  return row.id
 }
 
 export function createCompaniesRepository(db: Db) {
@@ -82,14 +82,14 @@ export function createCompaniesRepository(db: Db) {
             eq(companies.profileId, profileId),
             eq(companies.normalizedName, normalizedName),
             ne(companies.id, excludeId),
-          );
+          )
     const [existing] = await db
       .select({ id: companies.id, archivedAt: companies.archivedAt })
       .from(companies)
       .where(predicate)
-      .limit(1);
-    if (!existing) return null;
-    return { existingId: formatId(existing.id), archived: existing.archivedAt !== null };
+      .limit(1)
+    if (!existing) return null
+    return { existingId: formatId(existing.id), archived: existing.archivedAt !== null }
   }
 
   return {
@@ -106,7 +106,7 @@ export function createCompaniesRepository(db: Db) {
         .from(vacancies)
         .where(and(eq(vacancies.profileId, profileId), isNotNull(vacancies.companyId)))
         .groupBy(vacancies.companyId)
-        .as("vacancy_counts");
+        .as("vacancy_counts")
 
       const contactCounts = db
         .select({
@@ -116,20 +116,20 @@ export function createCompaniesRepository(db: Db) {
         .from(contacts)
         .where(and(eq(contacts.profileId, profileId), isNotNull(contacts.companyId)))
         .groupBy(contacts.companyId)
-        .as("contact_counts");
+        .as("contact_counts")
 
-      const conditions = [eq(companies.profileId, profileId)];
-      if (query.archived === "active") conditions.push(isNull(companies.archivedAt));
-      else if (query.archived === "archived") conditions.push(isNotNull(companies.archivedAt));
+      const conditions = [eq(companies.profileId, profileId)]
+      if (query.archived === "active") conditions.push(isNull(companies.archivedAt))
+      else if (query.archived === "archived") conditions.push(isNotNull(companies.archivedAt))
 
       if (query.q !== null) {
-        const pattern = `%${escapeLike(query.q)}%`;
+        const pattern = `%${escapeLike(query.q)}%`
         const searchCondition = or(
           ilike(companies.name, pattern),
           ilike(companies.sector, pattern),
           ilike(companies.location, pattern),
-        );
-        if (searchCondition) conditions.push(searchCondition);
+        )
+        if (searchCondition) conditions.push(searchCondition)
       }
 
       const rows = await db
@@ -142,26 +142,26 @@ export function createCompaniesRepository(db: Db) {
         .leftJoin(vacancyCounts, eq(vacancyCounts.companyId, companies.id))
         .leftJoin(contactCounts, eq(contactCounts.companyId, companies.id))
         .where(and(...conditions))
-        .orderBy(asc(companies.normalizedName), asc(companies.id));
+        .orderBy(asc(companies.normalizedName), asc(companies.id))
 
       return rows.map((row) => ({
         ...toCompany(row.company),
         vacanciesCount: row.vacanciesCount,
         contactsCount: row.contactsCount,
-      }));
+      }))
     },
 
     /** Detalle de la empresa con vacantes y contactos del mismo perfil; `null` si no pertenece. */
     async getDetail(id: string, profileId: number): Promise<CompanyDetail | null> {
-      const numeric = parseId(id);
-      if (numeric === null) return null;
+      const numeric = parseId(id)
+      if (numeric === null) return null
 
       const [companyRow] = await db
         .select()
         .from(companies)
         .where(and(eq(companies.id, numeric), eq(companies.profileId, profileId)))
-        .limit(1);
-      if (!companyRow) return null;
+        .limit(1)
+      if (!companyRow) return null
 
       const [vacancyRows, contactRows] = await Promise.all([
         db
@@ -209,9 +209,9 @@ export function createCompaniesRepository(db: Db) {
           .from(contacts)
           .where(and(eq(contacts.companyId, numeric), eq(contacts.profileId, profileId)))
           .orderBy(asc(contacts.createdAt), asc(contacts.id)),
-      ]);
+      ])
 
-      const companyId = formatId(companyRow.id);
+      const companyId = formatId(companyRow.id)
       const companyVacancies: Vacancy[] = vacancyRows.map((row) => ({
         id: formatId(row.id),
         createdAt: row.createdAt.toISOString(),
@@ -239,7 +239,7 @@ export function createCompaniesRepository(db: Db) {
         status: row.status,
         discardReason: row.discardReason,
         archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
-      }));
+      }))
 
       const companyContacts: Contact[] = contactRows.map((row) => ({
         id: formatId(row.id),
@@ -251,18 +251,18 @@ export function createCompaniesRepository(db: Db) {
         notes: row.notes,
         company: companyRow.name,
         createdAt: row.createdAt.toISOString(),
-      }));
+      }))
 
       return {
         ...toCompany(companyRow),
         vacancies: companyVacancies,
         contacts: companyContacts,
-      };
+      }
     },
 
     /** Crea una empresa dentro del perfil; captura `23505` fuera de transacción abortada. */
     async create(input: CreateCompanyInput, profileId: number): Promise<CompanyWriteResult> {
-      const normalizedName = normalizeCompanyName(input.name);
+      const normalizedName = normalizeCompanyName(input.name)
       try {
         const [created] = await db
           .insert(companies)
@@ -275,15 +275,15 @@ export function createCompaniesRepository(db: Db) {
             websiteUrl: input.websiteUrl,
             notes: input.notes,
           })
-          .returning();
-        if (!created) throw new Error("No se pudo crear la empresa");
-        return { status: "ok", company: toCompany(created) };
+          .returning()
+        if (!created) throw new Error("No se pudo crear la empresa")
+        return { status: "ok", company: toCompany(created) }
       } catch (err) {
         if (isPgUniqueViolation(err, COMPANY_UNIQUE_CONSTRAINT)) {
-          const conflict = await findConflict(profileId, normalizedName);
-          if (conflict) return { status: "conflict", ...conflict };
+          const conflict = await findConflict(profileId, normalizedName)
+          if (conflict) return { status: "conflict", ...conflict }
         }
-        throw err;
+        throw err
       }
     },
 
@@ -293,26 +293,26 @@ export function createCompaniesRepository(db: Db) {
       input: UpdateCompanyInput,
       profileId: number,
     ): Promise<CompanyUpdateResult> {
-      const numeric = parseId(id);
-      if (numeric === null) return { status: "not_found" };
+      const numeric = parseId(id)
+      if (numeric === null) return { status: "not_found" }
 
-      const changes: Partial<typeof companies.$inferInsert> = {};
+      const changes: Partial<typeof companies.$inferInsert> = {}
       if (input.name !== undefined) {
-        changes.name = input.name;
-        changes.normalizedName = normalizeCompanyName(input.name);
+        changes.name = input.name
+        changes.normalizedName = normalizeCompanyName(input.name)
       }
-      if (input.sector !== undefined) changes.sector = input.sector;
-      if (input.location !== undefined) changes.location = input.location;
-      if (input.websiteUrl !== undefined) changes.websiteUrl = input.websiteUrl;
-      if (input.notes !== undefined) changes.notes = input.notes;
+      if (input.sector !== undefined) changes.sector = input.sector
+      if (input.location !== undefined) changes.location = input.location
+      if (input.websiteUrl !== undefined) changes.websiteUrl = input.websiteUrl
+      if (input.notes !== undefined) changes.notes = input.notes
 
       if (Object.keys(changes).length === 0) {
         const [existing] = await db
           .select()
           .from(companies)
           .where(and(eq(companies.id, numeric), eq(companies.profileId, profileId)))
-          .limit(1);
-        return existing ? { status: "ok", company: toCompany(existing) } : { status: "not_found" };
+          .limit(1)
+        return existing ? { status: "ok", company: toCompany(existing) } : { status: "not_found" }
       }
 
       try {
@@ -320,44 +320,44 @@ export function createCompaniesRepository(db: Db) {
           .update(companies)
           .set(changes)
           .where(and(eq(companies.id, numeric), eq(companies.profileId, profileId)))
-          .returning();
-        return updated ? { status: "ok", company: toCompany(updated) } : { status: "not_found" };
+          .returning()
+        return updated ? { status: "ok", company: toCompany(updated) } : { status: "not_found" }
       } catch (err) {
         if (
           changes.normalizedName !== undefined &&
           isPgUniqueViolation(err, COMPANY_UNIQUE_CONSTRAINT)
         ) {
-          const conflict = await findConflict(profileId, changes.normalizedName, numeric);
-          if (conflict) return { status: "conflict", ...conflict };
+          const conflict = await findConflict(profileId, changes.normalizedName, numeric)
+          if (conflict) return { status: "conflict", ...conflict }
         }
-        throw err;
+        throw err
       }
     },
 
     /** Archiva la empresa de forma idempotente dentro del perfil (`COALESCE` preserva la fecha). */
     async archive(id: string, profileId: number): Promise<Company | null> {
-      const numeric = parseId(id);
-      if (numeric === null) return null;
+      const numeric = parseId(id)
+      if (numeric === null) return null
       const [updated] = await db
         .update(companies)
         .set({ archivedAt: sql`COALESCE(${companies.archivedAt}, NOW())` })
         .where(and(eq(companies.id, numeric), eq(companies.profileId, profileId)))
-        .returning();
-      return updated ? toCompany(updated) : null;
+        .returning()
+      return updated ? toCompany(updated) : null
     },
 
     /** Restaura una empresa archivada de forma idempotente dentro del perfil. */
     async unarchive(id: string, profileId: number): Promise<Company | null> {
-      const numeric = parseId(id);
-      if (numeric === null) return null;
+      const numeric = parseId(id)
+      if (numeric === null) return null
       const [updated] = await db
         .update(companies)
         .set({ archivedAt: null })
         .where(and(eq(companies.id, numeric), eq(companies.profileId, profileId)))
-        .returning();
-      return updated ? toCompany(updated) : null;
+        .returning()
+      return updated ? toCompany(updated) : null
     },
-  };
+  }
 }
 
-export type CompaniesRepository = ReturnType<typeof createCompaniesRepository>;
+export type CompaniesRepository = ReturnType<typeof createCompaniesRepository>

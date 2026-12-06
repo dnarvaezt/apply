@@ -1,12 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { vacancy } from "./fixtures.ts";
+import { describe, expect, it } from "vitest"
+import { vacancy } from "./fixtures.ts"
 import {
   canSubmitSource,
   EMPTY_MANUAL_INPUT,
   findAdvisoryDuplicate,
   toVacancyChanges,
   vacancyFormFrom,
-} from "./vacancy-form.ts";
+} from "./vacancy-form.ts"
 
 describe("vacancy-form (#73, #111)", () => {
   it("rellena el formulario desde la vacante y devuelve los cambios recortados incluyendo salary, modality y sourceUrl", () => {
@@ -19,7 +19,7 @@ describe("vacancy-form (#73, #111)", () => {
         posterName: "Ana",
         postedAt: "2026-03-12T12:00:00.000Z",
       }),
-    );
+    )
     expect(form).toMatchObject({
       title: "Ingeniera Backend",
       company: "ACME",
@@ -30,7 +30,7 @@ describe("vacancy-form (#73, #111)", () => {
       sourceUrl: "https://example.com/j/1",
       summary: "Construir APIs.",
       poster: { posterName: "Ana", postedAt: "2026-03-12" },
-    });
+    })
     expect(
       toVacancyChanges({
         ...form,
@@ -54,8 +54,8 @@ describe("vacancy-form (#73, #111)", () => {
       posterTitle: null,
       posterProfileUrl: null,
       postedAt: "2026-03-12",
-    });
-  });
+    })
+  })
 
   it.each([
     ["text", { text: "a".repeat(79) }, false],
@@ -76,8 +76,8 @@ describe("vacancy-form (#73, #111)", () => {
         manual: EMPTY_MANUAL_INPUT,
         ...input,
       }),
-    ).toBe(expected);
-  });
+    ).toBe(expected)
+  })
 
   it("findAdvisoryDuplicate detecta URL canónica y (company, title) solo en vacantes activas", () => {
     const active = vacancy({
@@ -85,30 +85,28 @@ describe("vacancy-form (#73, #111)", () => {
       title: "Ingeniera Backend",
       company: "ACME S.A.",
       sourceUrl: "https://www.linkedin.com/jobs/view/12345/",
-    });
+    })
     const archived = vacancy({
       id: "8",
       title: "Staff",
       company: "Old",
       sourceUrl: "https://example.com/old",
       archivedAt: "2026-12-01T00:00:00.000Z",
-    });
+    })
 
     expect(
       findAdvisoryDuplicate([active, archived], {
         url: "https://www.linkedin.com/jobs/search/?currentJobId=12345&trk=abc",
       }),
-    ).toEqual({ vacancy: active, reason: "url" });
+    ).toEqual({ vacancy: active, reason: "url" })
 
     expect(
       findAdvisoryDuplicate([active, archived], {
         company: " acme s.a. ",
         title: "ingeniera backend",
       }),
-    ).toEqual({ vacancy: active, reason: "company_title" });
+    ).toEqual({ vacancy: active, reason: "company_title" })
 
-    expect(
-      findAdvisoryDuplicate([active, archived], { url: "https://example.com/old" }),
-    ).toBeNull();
-  });
-});
+    expect(findAdvisoryDuplicate([active, archived], { url: "https://example.com/old" })).toBeNull()
+  })
+})

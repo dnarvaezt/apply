@@ -1,11 +1,11 @@
-import { LoadFailure } from "@/components/load-state";
-import { Skeleton } from "@/components/ui/skeleton";
-import { GmailConnectionView } from "./gmail-connection-view";
-import { useGmailConnection } from "./use-gmail-connection";
+import { LoadFailure } from "@/components/load-state"
+import { Skeleton } from "@/components/ui/skeleton"
+import { GmailConnectionView } from "./gmail-connection-view"
+import { useGmailConnection } from "./use-gmail-connection"
 
 /** Pestaña de Gmail: conexión de la cuenta que envía y detecta respuestas. */
 export function GmailPage() {
-  const { load, waitingUrl, timedOut, reload, connect } = useGmailConnection();
+  const { load, waitingUrl, timedOut, reload, connect } = useGmailConnection()
 
   if (load.state === "loading") {
     return (
@@ -20,7 +20,7 @@ export function GmailPage() {
           Consultando Gmail…
         </span>
       </div>
-    );
+    )
   }
 
   if (load.state === "error") {
@@ -32,7 +32,7 @@ export function GmailPage() {
           onRetry={() => void reload()}
         />
       </div>
-    );
+    )
   }
 
   return (
@@ -44,5 +44,5 @@ export function GmailPage() {
         onConnect={() => void connect()}
       />
     </div>
-  );
+  )
 }

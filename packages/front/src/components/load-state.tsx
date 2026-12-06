@@ -1,8 +1,8 @@
-import { CircleAlert, RotateCw } from "lucide-react";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/reui/alert";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
+import { CircleAlert, RotateCw } from "lucide-react"
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/reui/alert"
+import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
+import { cn } from "@/lib/utils"
 
 /** Esqueleto mientras carga; `label` lo anuncia a los lectores de pantalla. */
 export function LoadingBlock({ label, className }: { label?: string; className?: string }) {
@@ -14,7 +14,7 @@ export function LoadingBlock({ label, className }: { label?: string; className?:
         </span>
       )}
     </Skeleton>
-  );
+  )
 }
 
 /** Error de carga con su motivo y un botón para reintentar. */
@@ -23,9 +23,9 @@ export function LoadFailure({
   message,
   onRetry,
 }: {
-  title: string;
-  message: string;
-  onRetry: () => void;
+  title: string
+  message: string
+  onRetry: () => void
 }) {
   return (
     <Alert variant="destructive" data-id="load-failure">
@@ -38,5 +38,5 @@ export function LoadFailure({
         </Button>
       </AlertAction>
     </Alert>
-  );
+  )
 }

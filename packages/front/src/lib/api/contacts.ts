@@ -3,8 +3,8 @@ import type {
   Contact,
   ContactInput,
   NewApplicationContactRequest,
-} from "@apply/shared";
-import { json, request } from "./http.ts";
+} from "@apply/shared"
+import { json, request } from "./http.ts"
 
 export const contactsApi = {
   /** Crea el contacto y lo vincula a la vacante (#80). */
@@ -20,4 +20,4 @@ export const contactsApi = {
       method: "PATCH",
       body: json({ isProcessStart }),
     }),
-};
+}
