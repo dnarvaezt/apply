@@ -23,6 +23,7 @@ data/*
 # Reportes de calidad local
 reports/
 .stryker-tmp/
+.scannerwork/
 test-results/
 playwright-report/
 blob-report/

@@ -15,6 +15,7 @@
     "format": "biome check --write .",
     "test": "vitest run --reporter=verbose",
     "coverage": "vitest run --coverage",
+    "sonar": "node --env-file-if-exists=.env node_modules/.bin/sonar-scanner-npm; status=$?; node --env-file-if-exists=.env scripts/sonar-report.mjs || status=$?; exit $status",
     "mutation": "stryker run",
     "mut:smoke": "MUTATION_SMOKE=1 stryker run && node scripts/check-smoke.mjs",
     "e2e": "playwright test",
@@ -29,6 +30,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@playwright/test": "1.65.1",
+    "@sonar/scan": "^5.1.0",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/node": "^26.6.6",

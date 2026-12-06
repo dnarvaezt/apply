@@ -91,7 +91,7 @@ export default defineConfig({
         "packages/front/src/lib/api.ts",
         "packages/front/src/lib/api/*.ts",
       ],
-      reporter: ["text", "html", "json-summary"],
+      reporter: ["text", "html", "json-summary", "lcov"],
       reportsDirectory: "reports/coverage",
       thresholds: { lines: 80, branches: 80 },
     },
