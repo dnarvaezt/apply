@@ -15,11 +15,38 @@ export function composeBody(language: Language, posterName: string | null, body:
   return `${greeting(language, posterName)}\n\n${body.trim()}`
 }
 
-const EMAIL = /[\w.%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/i
+const LOCAL_CHAR = /[\w.%+-]/
+const DOMAIN_CHAR = /[a-z0-9.-]/i
+const DOMAIN_LABEL = /^[a-z0-9-]+$/i
+const TLD_LABEL = /^[a-z]{2,}$/i
+
+function extractValidDomain(text: string, start: number): string | null {
+  let end = start
+  while (end < text.length && DOMAIN_CHAR.test(text[end] ?? "")) end += 1
+  const parts = text.slice(start, end).split(".")
+  while (parts.length > 0 && parts.at(-1) === "") parts.pop()
+  if (parts.length < 2) return null
+  const tld = parts.at(-1) ?? ""
+  if (!TLD_LABEL.test(tld)) return null
+  if (!parts.slice(0, -1).every((label) => DOMAIN_LABEL.test(label))) return null
+  return parts.join(".")
+}
 
 /** Primer email publicado en el texto de la vacante; `null` si no hay (C7). */
 export function recipientFromText(text: string): string | null {
-  return text.match(EMAIL)?.[0] ?? null
+  let pos = 0
+  while (pos < text.length) {
+    const at = text.indexOf("@", pos)
+    if (at === -1) return null
+    let localStart = at
+    while (localStart > 0 && LOCAL_CHAR.test(text[localStart - 1] ?? "")) localStart -= 1
+    if (localStart < at) {
+      const domain = extractValidDomain(text, at + 1)
+      if (domain) return `${text.slice(localStart, at)}@${domain}`
+    }
+    pos = at + 1
+  }
+  return null
 }
 
 /**

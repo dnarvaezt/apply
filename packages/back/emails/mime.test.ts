@@ -98,12 +98,14 @@ describe("buildMime (AC-001)", () => {
     expect(a).not.toBe(b)
   })
 
-  it.each(["a@example.com\r\nBcc: otro@example.com", "a@example.com\nBcc: otro@example.com", ""])(
-    "rechaza un destinatario que inyectaría encabezados: %j",
-    (to) => {
-      expect(() => buildMime({ ...input, to })).toThrow(/destinatario/)
-    },
-  )
+  it.each([
+    "a@example.com\r\nBcc: otro@example.com",
+    "a@example.com\nBcc: otro@example.com",
+    "a@b@example.com",
+    "",
+  ])("rechaza un destinatario que inyectaría encabezados: %j", (to) => {
+    expect(() => buildMime({ ...input, to })).toThrow(/destinatario/)
+  })
 
   it("un cuerpo vacío deja la parte de texto vacía y el mensaje cerrado", () => {
     const raw = buildMime({ ...input, body: "" })

@@ -13,8 +13,8 @@ export interface MimeInput {
 const CRLF = "\r\n"
 /** RFC 2047: una palabra codificada mide como mucho 75 caracteres; `=?UTF-8?B?` + `?=` son 12. */
 const MAX_WORD_BYTES = 45
-const SINGLE_ADDRESS = /^[^\s<>",;]+@[^\s<>",;]+$/
-const MESSAGE_ID = /^<[^\s<>]+@[^\s<>]+>$/
+const SINGLE_ADDRESS = /^[^\s<>",;@]+@[^\s<>",;@]+$/
+const MESSAGE_ID = /^<[^\s<>@]+@[^\s<>@]+>$/
 
 /** Message-ID propio (D8): permite buscar el envío en Gmail si el resultado se perdió (#5). */
 export const newMessageId = () => `<apply-${randomUUID()}@apply.local>`

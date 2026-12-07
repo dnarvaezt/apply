@@ -59,6 +59,15 @@ describe("quiz backend", () => {
       question: "P",
       answer: "R",
     })
+    expect(
+      parseAgyResponse("**PREGUNTA**: ¿Capital de Francia?\n\n**RESPUESTA**: París"),
+    ).toMatchObject({
+      question: "¿Capital de Francia?",
+      answer: "París",
+    })
+    const clockA = snap({ content: "  09:59  \n¿2+2?" })
+    const clockB = snap({ content: "  08:12:03  \n¿2+2?" })
+    expect(computeFingerprint(clockA, true)).toBe(computeFingerprint(clockB, true))
     expect(computeAcceptKey("dGhlIHNhbXBsZSBub25jZQ==")).toBe("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=")
   })
 

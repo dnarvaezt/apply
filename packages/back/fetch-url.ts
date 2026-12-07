@@ -91,15 +91,33 @@ function findJobPosting(html: string): JobPosting | null {
   return null
 }
 
+function stripHtmlTags(input: string): string {
+  let out = ""
+  let pos = 0
+  while (pos < input.length) {
+    const open = input.indexOf("<", pos)
+    if (open === -1) {
+      out += input.slice(pos)
+      break
+    }
+    const close = input.indexOf(">", open + 1)
+    if (close === -1) {
+      out += input.slice(pos)
+      break
+    }
+    out += `${input.slice(pos, open)} `
+    pos = close + 1
+  }
+  return out
+}
+
 export function htmlToText(html: string): string {
-  return decodeEntities(
-    html
-      .replace(/<(script|style|noscript|svg|head|nav|footer)[\s\S]*?<\/\1>/gi, " ")
-      .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<li[^>]*>/gi, "\n- ")
-      .replace(/<\/(p|div|h[1-6]|li|ul|ol|section|tr)>/gi, "\n")
-      .replace(/<[^>]*>/g, " "),
-  )
+  const withoutBlocks = html
+    .replace(/<(script|style|noscript|svg|head|nav|footer)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "\n- ")
+    .replace(/<\/(p|div|h[1-6]|li|ul|ol|section|tr)>/gi, "\n")
+  return decodeEntities(stripHtmlTags(withoutBlocks))
     .replace(/[ \t ]+/g, " ")
     .replace(/\n\s*\n\s*(\n\s*)+/g, "\n\n")
     .trim()

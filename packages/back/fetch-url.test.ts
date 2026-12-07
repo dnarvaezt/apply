@@ -38,6 +38,11 @@ describe("htmlToText", () => {
   it("colapsa espacios y líneas en blanco repetidas", () => {
     expect(htmlToText("<p>a   \t b</p><p></p><p></p><p>c</p>")).toBe("a b\n\nc")
   })
+
+  it("conserva '<' sin cierre sin degradar rendimiento", () => {
+    const unclosed = "<".repeat(5_000)
+    expect(htmlToText(unclosed)).toBe(unclosed)
+  })
 })
 
 describe("fetchVacancyText", () => {

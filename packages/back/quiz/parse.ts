@@ -3,13 +3,12 @@ import type { QuizReadMode } from "@apply/shared"
 
 export const MIN_DOM_TEXT_CHARS = 20
 
-const PAGE_LINE_RE = /^\s*(\d+):\s*([^()]*)\s*\(([^()]+)\)(?:\s*(\[selected\]))?\s*$/
-const FENCED_BLOCK_RE = /```(?:json)?\s*([\s\S]*?)```/gi
 const SNAPSHOT_UID_RE = /\buid=\S+/g
 const SNAPSHOT_CLOCK_RE = /uid=_\s+"\d{1,2}:\d{2}(?::\d{2})?"/g
 const SNAPSHOT_VISUAL_RE = /\b(?:image|img|canvas|figure|graphics|svg)\b/i
 const HMS_TIMER_RE = /\b\d{1,2}:\d{2}:\d{2}\b/g
-const STANDALONE_CLOCK_LINE_RE = /^\s*\d{1,2}:\d{2}(?::\d{2})?\s*$/gm
+const STANDALONE_CLOCK_RE = /^\d{1,2}:\d{2}(?::\d{2})?$/
+const DIGITS_ONLY_RE = /^\d+$/
 const TIMER_LINE_RE =
   /^.*(?:tiempo\s+restante|time\s+remaining|cron[oó]metro|countdown|timer).*$/gim
 
@@ -50,17 +49,48 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
+function parsePageLine(line: string): PageInfo | null {
+  let rest = line.trim()
+  const colon = rest.indexOf(":")
+  if (colon <= 0) return null
+  const idPart = rest.slice(0, colon)
+  if (!DIGITS_ONLY_RE.test(idPart)) return null
+  rest = rest.slice(colon + 1).trim()
+
+  let selected = false
+  if (rest.endsWith("[selected]")) {
+    selected = true
+    rest = rest.slice(0, -"[selected]".length).trimEnd()
+  }
+
+  if (!rest.endsWith(")")) return null
+  const openParen = rest.lastIndexOf("(")
+  if (openParen === -1) return null
+
+  const title = rest.slice(0, openParen).trim()
+  const url = rest.slice(openParen + 1, -1).trim()
+  if (
+    !url ||
+    title.includes("(") ||
+    title.includes(")") ||
+    url.includes("(") ||
+    url.includes(")")
+  ) {
+    return null
+  }
+  return {
+    pageId: Number.parseInt(idPart, 10),
+    title,
+    url,
+    selected,
+  }
+}
+
 export function parsePages(rawOutput: string): PageInfo[] {
   const pages: PageInfo[] = []
   for (const line of rawOutput.split(/\r?\n/)) {
-    const match = PAGE_LINE_RE.exec(line)
-    if (!match) continue
-    pages.push({
-      pageId: Number.parseInt(match[1] ?? "0", 10),
-      title: (match[2] ?? "").trim(),
-      url: (match[3] ?? "").trim(),
-      selected: Boolean(match[4]),
-    })
+    const parsed = parsePageLine(line)
+    if (parsed) pages.push(parsed)
   }
   return pages
 }
@@ -133,14 +163,32 @@ function decodeFirstJsonObject(text: string): Record<string, unknown> | null {
   return null
 }
 
+function extractFencedBlocks(rawOutput: string): string[] {
+  const blocks: string[] = []
+  let pos = 0
+  while (pos < rawOutput.length) {
+    const open = rawOutput.indexOf("```", pos)
+    if (open === -1) break
+    let contentStart = open + 3
+    if (rawOutput.slice(contentStart, contentStart + 4).toLowerCase() === "json") {
+      contentStart += 4
+    }
+    const close = rawOutput.indexOf("```", contentStart)
+    if (close === -1) break
+    blocks.push(rawOutput.slice(contentStart, close).trim())
+    pos = close + 3
+  }
+  return blocks
+}
+
 export function extractScriptPayload(rawOutput: string): Record<string, unknown> | null {
   const stripped = rawOutput.trim()
   if (stripped.startsWith("{")) {
     const direct = decodeFirstJsonObject(stripped)
     if (direct) return direct
   }
-  for (const match of rawOutput.matchAll(FENCED_BLOCK_RE)) {
-    const parsed = decodeFirstJsonObject((match[1] ?? "").trim())
+  for (const block of extractFencedBlocks(rawOutput)) {
+    const parsed = decodeFirstJsonObject(block)
     if (parsed) return parsed
   }
   return decodeFirstJsonObject(rawOutput)
@@ -197,15 +245,12 @@ export function computeFingerprint(snapshot: PageSnapshot, ignoreTimers = true):
     if (ignoreTimers) normalized = normalized.replace(SNAPSHOT_CLOCK_RE, 'uid=_ "00:00"')
   }
   if (ignoreTimers) {
-    normalized = normalized
-      .replace(TIMER_LINE_RE, "")
-      .replace(STANDALONE_CLOCK_LINE_RE, "")
-      .replace(HMS_TIMER_RE, "00:00:00")
+    normalized = normalized.replace(TIMER_LINE_RE, "").replace(HMS_TIMER_RE, "00:00:00")
   }
   const lines = normalized
     .split("\n")
     .map((line) => line.trim())
-    .filter((line) => line.length > 0)
+    .filter((line) => line.length > 0 && (!ignoreTimers || !STANDALONE_CLOCK_RE.test(line)))
   let canonical = `${snapshot.url}\n---\n${lines.join("\n")}`
   if (snapshot.visualSignatures.length > 0) {
     canonical += `\n---VISUALS---\n${snapshot.visualSignatures.join("\n")}`

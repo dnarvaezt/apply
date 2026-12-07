@@ -6,6 +6,46 @@ export interface Chunk {
 }
 
 const MAX_CHARS = 1400
+const NUMBERED_ITEM_RE = /^\d+\.\s/
+
+function parseHeading(line: string): { level: number; title: string } | null {
+  let level = 0
+  while (level < line.length && line[level] === "#") level += 1
+  if (level < 1 || level > 6) return null
+  const next = line[level]
+  if (next !== " " && next !== "\t") return null
+  return { level, title: line.slice(level + 1).trim() }
+}
+
+function isBlockBoundaryLine(line: string): boolean {
+  if (line.length === 0) return true
+  const trimmed = line.trimStart()
+  if (trimmed.length === 0) return false
+  if (
+    (trimmed[0] === "-" || trimmed[0] === "*" || trimmed[0] === "+") &&
+    (trimmed[1] === " " || trimmed[1] === "\t")
+  ) {
+    return true
+  }
+  return NUMBERED_ITEM_RE.test(trimmed)
+}
+
+function splitBlocks(body: string): string[] {
+  const lines = body.split("\n")
+  const blocks: string[] = []
+  let current = lines[0] ?? ""
+  for (let i = 1; i < lines.length; i += 1) {
+    const line = lines[i] ?? ""
+    if (isBlockBoundaryLine(line)) {
+      blocks.push(current)
+      current = line
+    } else {
+      current += `\n${line}`
+    }
+  }
+  blocks.push(current)
+  return blocks
+}
 
 /**
  * Divide un markdown en secciones por encabezados. Cada sección conserva la ruta
@@ -19,12 +59,11 @@ export function chunkMarkdown(file: string, markdown: string): Chunk[] {
   let current: { heading: string; body: string[] } = { heading: "", body: [] }
 
   for (const line of lines) {
-    const match = /^(#{1,6})\s+([^\n]*)$/.exec(line)
-    if (match) {
+    const heading = parseHeading(line)
+    if (heading) {
       sections.push(current)
-      const level = match[1].length
-      stack.length = level - 1
-      stack[level - 1] = match[2].trim()
+      stack.length = heading.level - 1
+      stack[heading.level - 1] = heading.title
       current = { heading: stack.filter(Boolean).join(" > "), body: [] }
     } else {
       current.body.push(line)
@@ -50,7 +89,7 @@ export function chunkMarkdown(file: string, markdown: string): Chunk[] {
 
 function splitLong(body: string): string[] {
   if (body.length <= MAX_CHARS) return [body]
-  const blocks = body.split(/\n(?=\s*[-*+]\s|\s*\d+\.\s|\n)/)
+  const blocks = splitBlocks(body)
   const out: string[] = []
   let buf = ""
   for (const block of blocks) {

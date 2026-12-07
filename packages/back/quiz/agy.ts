@@ -4,8 +4,52 @@ import path from "node:path"
 import { terminateChild } from "./mcp-client.ts"
 import { extractScriptPayload, type PageSnapshot, QuizAgyError } from "./parse.ts"
 
-const LABELED_QA_PATTERN =
-  /(?:^|\n)\s*\*?\*?PREGUNTA\*?\*?\s*:\s*([\s\S]+?)\n+\s*\*?\*?RESPUESTA\*?\*?\s*:\s*([\s\S]+)$/i
+function extractLabelValue(line: string, label: string): string | null {
+  let trimmed = line.trim()
+  if (trimmed.startsWith("**")) trimmed = trimmed.slice(2)
+  else if (trimmed.startsWith("*")) trimmed = trimmed.slice(1)
+  if (!trimmed.toUpperCase().startsWith(label)) return null
+  let rest = trimmed.slice(label.length)
+  if (rest.startsWith("**")) rest = rest.slice(2)
+  else if (rest.startsWith("*")) rest = rest.slice(1)
+  rest = rest.trimStart()
+  if (!rest.startsWith(":")) return null
+  return rest.slice(1).trimStart()
+}
+
+function parseLabeledQa(cleaned: string): { question: string; answer: string } | null {
+  const lines = cleaned.split("\n")
+  let questionStart = -1
+  let questionFirstLine = ""
+  for (let i = 0; i < lines.length; i += 1) {
+    const val = extractLabelValue(lines[i] ?? "", "PREGUNTA")
+    if (val !== null) {
+      questionStart = i
+      questionFirstLine = val
+      break
+    }
+  }
+  if (questionStart === -1) return null
+
+  let answerStart = -1
+  let answerFirstLine = ""
+  for (let i = questionStart + 1; i < lines.length; i += 1) {
+    const val = extractLabelValue(lines[i] ?? "", "RESPUESTA")
+    if (val !== null) {
+      answerStart = i
+      answerFirstLine = val
+      break
+    }
+  }
+  if (answerStart === -1) return null
+
+  const question = [questionFirstLine, ...lines.slice(questionStart + 1, answerStart)]
+    .join("\n")
+    .trim()
+  const answer = [answerFirstLine, ...lines.slice(answerStart + 1)].join("\n").trim()
+  if (!question || !answer) return null
+  return { question, answer }
+}
 
 export type QaAnswer = { question: string; answer: string; raw: string }
 
@@ -99,11 +143,11 @@ export function parseAgyResponse(rawOutput: string): QaAnswer {
       return { question: String(q ?? "").trim(), answer: String(a ?? "").trim(), raw: cleaned }
     }
   }
-  const labeled = LABELED_QA_PATTERN.exec(cleaned)
+  const labeled = parseLabeledQa(cleaned)
   if (labeled) {
     return {
-      question: (labeled[1] ?? "").trim(),
-      answer: (labeled[2] ?? "").trim(),
+      question: labeled.question,
+      answer: labeled.answer,
       raw: cleaned,
     }
   }
